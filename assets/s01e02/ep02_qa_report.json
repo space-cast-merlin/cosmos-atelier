@@ -1,0 +1,42 @@
+{
+  "file": "Sun_S01E02_Documentary_FA.mp4",
+  "size_mb": 110.21,
+  "width": 1280,
+  "height": 720,
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "fps": 25.0,
+  "video_duration_s": 220.2,
+  "audio_duration_s": 220.202,
+  "av_sync_delta_s": 0.002,
+  "black_segments_gt_1_2s": [],
+  "freeze_starts_gt_3_5s": [
+    "125",
+    "210.84"
+  ],
+  "pass_resolution": true,
+  "pass_fps": true,
+  "pass_codecs": true,
+  "pass_av_sync": true,
+  "pass_no_long_blacks": true,
+  "pass_no_long_freezes": false,
+  "contact_sheet": "artifacts/file_generation/ttl=63d/intermediate/qa/ep02_contact_sheet.jpg",
+  "sample_timestamps": [
+    2.5,
+    16.85,
+    31.19,
+    45.54,
+    59.89,
+    74.23,
+    88.58,
+    102.93,
+    117.27,
+    131.62,
+    145.97,
+    160.31,
+    174.66,
+    189.01,
+    203.35,
+    217.7
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "file": "Sun_S01E02_NatGeo_Ultimate_FA.mp4",
+  "size_mb": 255.08,
+  "width": 1920,
+  "height": 1080,
+  "video_codec": "h264",
+  "audio_codec": "aac",
+  "fps": 30.0,
+  "video_duration_s": 263.7,
+  "audio_duration_s": 263.68,
+  "av_sync_delta_s": 0.02,
+  "black_segments_gt_1_2s": [],
+  "freeze_starts_gt_3_5s": [
+    "257.433"
+  ],
+  "pass_resolution": true,
+  "pass_fps": true,
+  "pass_codecs": true,
+  "pass_av_sync": true,
+  "pass_no_long_blacks": true,
+  "pass_no_long_freezes": false,
+  "contact_sheet": "artifacts/file_generation/ttl=63d/intermediate/qa/natgeo_contact_sheet.jpg",
+  "sample_timestamps": [
+    2.5,
+    19.75,
+    36.99,
+    54.24,
+    71.49,
+    88.73,
+    105.98,
+    123.23,
+    140.47,
+    157.72,
+    174.97,
+    192.21,
+    209.46,
+    226.71,
+    243.95,
+    261.2
+  ]
+}

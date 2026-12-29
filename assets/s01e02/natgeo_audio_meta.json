@@ -1,0 +1,45 @@
+{
+  "total_duration": 263.68,
+  "intro_pad": 2.4,
+  "gap_sec": 1.65,
+  "outro_pad": 4.2,
+  "atempo": 1.0,
+  "chapter_starts": [
+    2.4,
+    45.31,
+    106.67,
+    158.65,
+    215.66
+  ],
+  "chapter_durations": [
+    41.26,
+    59.71,
+    50.33,
+    55.36,
+    43.82
+  ],
+  "loudnorm_narr": {
+    "input_i": "-20.06",
+    "input_tp": "-2.22",
+    "input_lra": "7.00",
+    "input_thresh": "-30.60",
+    "output_i": "-14.70",
+    "output_tp": "-1.50",
+    "output_lra": "5.70",
+    "output_thresh": "-25.26",
+    "normalization_type": "dynamic",
+    "target_offset": "0.70"
+  },
+  "loudnorm_final": {
+    "input_i": "-14.70",
+    "input_tp": "-2.47",
+    "input_lra": "5.20",
+    "input_thresh": "-25.42",
+    "output_i": "-13.69",
+    "output_tp": "-1.50",
+    "output_lra": "5.00",
+    "output_thresh": "-24.36",
+    "normalization_type": "dynamic",
+    "target_offset": "-0.31"
+  }
+}

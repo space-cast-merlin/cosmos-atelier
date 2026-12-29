@@ -1,0 +1,56 @@
+{
+  "episode": "S01E02",
+  "title_fa": "خورشید: راکتور هسته‌ای آسمان",
+  "created_date": "2026-12-29",
+  "verified_facts": [
+    {
+      "id": "SUN-01",
+      "claim_fa": "دمای هسته خورشید بیش از ۱۵ میلیون کلوین است.",
+      "value_verbatim": "Central temperature: 1.571 x 10^7 K; Central pressure: 2.477 x 10^11 bar; Central density: 1.622 x 10^5 kg/m^3",
+      "source": "NASA NSSDC Sun Fact Sheet",
+      "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html"
+    },
+    {
+      "id": "SUN-02",
+      "claim_fa": "خورشید در هر ثانیه حدود ۴ میلیون تن جرم را به انرژی تبدیل می‌کند.",
+      "value_verbatim": "Mass conversion rate (10^6 kg/s): 4260 (~4.26 million metric tons/second); Luminosity: 382.8 x 10^24 J/s",
+      "source": "NASA NSSDC Sun Fact Sheet",
+      "url": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html"
+    },
+    {
+      "id": "SUN-03",
+      "claim_fa": "سطح مرئی خورشید حدود ۵۵۰۰ درجه سانتی‌گراد و تاج خورشیدی تا ۲ میلیون درجه سانتی‌گراد داغ است.",
+      "value_verbatim": "Surface temperature (Photosphere): 10,000 °F (5,500 °C); Corona temperature: Up to 3.5 million °F (2 million °C)",
+      "source": "NASA Science — Our Sun: Facts",
+      "url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "SUN-04",
+      "claim_fa": "فوتون‌ها در منطقه تابشی ده‌ها هزار تا ۱۷۰ هزار سال سرگردان می‌مانند و فاصله ۱۵۰ میلیون کیلومتری تا زمین را در ~۸ دقیقه و ۲۰ ثانیه طی می‌کنند.",
+      "value_verbatim": "Photon diffusion time through dense inner layers estimated from tens of thousands up to ~170,000 years (Mitalas & Sills); distance to Earth ~150 million km (~8 min 20 sec light travel time).",
+      "source": "NASA Science / Mitalas & Sills (1992)",
+      "url": "https://science.nasa.gov/sun/facts/"
+    },
+    {
+      "id": "SUN-05",
+      "claim_fa": "کاوشگر پارکر ناسا با سرعت ۶۸۷ هزار کیلومتر بر ساعت تا حدود ۶.۱ میلیون کیلومتری خورشید نزدیک شد.",
+      "value_verbatim": "Record-setting speed of 430,000 mph (687,000 kph); closest approach ~3.8 million miles from the solar surface inside the corona (first reached Dec 24, 2024).",
+      "source": "NASA Science — Parker Solar Probe",
+      "url": "https://science.nasa.gov/blogs/parker-solar-probe/2025/12/18/nasas-parker-solar-probe-completes-26th-closest-approach-to-sun/"
+    },
+    {
+      "id": "SUN-06",
+      "claim_fa": "تصاویر واقعی شراره X8.7 خورشیدی در ۱۴ مه ۲۰۲۴ توسط رصدخانه دینامیک خورشید ناسا (SDO).",
+      "value_verbatim": "SDO/AIA 4K sequences (131Å, 171Å, 193Å, 304Å) of May 14, 2024 X8.7 flare from AR 13664 (SVS 14592).",
+      "source": "NASA Scientific Visualization Studio (SVS 14592)",
+      "url": "https://svs.gsfc.nasa.gov/14592/"
+    },
+    {
+      "id": "SUN-07",
+      "claim_fa": "انیمیشن فوران جرم تاجی خورشید (CME) ناسا/NOAA.",
+      "value_verbatim": "SWFO_anim_S2_C.M.E_Final_1080.mp4 (SVS 20392, public domain US Federal Government work).",
+      "source": "NASA Scientific Visualization Studio (SVS 20392)",
+      "url": "https://svs.gsfc.nasa.gov/20392/"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "total_duration": 220.205,
+  "intro_pad": 1.0,
+  "gap_sec": 1.1,
+  "outro_pad": 2.5,
+  "atempo": 1.18,
+  "pad_db": -25.0,
+  "chapter_starts": [
+    1.0,
+    37.076,
+    88.782,
+    132.533,
+    180.55
+  ],
+  "chapter_durations": [
+    34.976,
+    50.607,
+    42.652,
+    46.917,
+    37.153
+  ],
+  "loudnorm_input": {
+    "input_i": "-20.10",
+    "input_tp": "-2.23",
+    "input_lra": "6.90",
+    "input_thresh": "-30.60",
+    "output_i": "-14.66",
+    "output_tp": "-1.50",
+    "output_lra": "5.30",
+    "output_thresh": "-25.16",
+    "normalization_type": "dynamic",
+    "target_offset": "0.66"
+  }
+}

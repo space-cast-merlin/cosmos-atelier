@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://space-cast-merlin.github.io/cosmos-atelier/sitemap.xml

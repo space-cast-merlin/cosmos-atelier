@@ -154,15 +154,15 @@
       "asset_id": "S01E01-VID",
       "episode_id": "S01E01",
       "type": "video_mp4",
-      "filename": "Astronomy_Day01_Scale_FA.mp4",
+      "filename": null,
       "repo_path": null,
-      "status": "external_host_required",
+      "status": "not_recoverable",
       "direct_download_url": null,
       "reported_size_mb": null,
       "exceeds_github_100mb_limit": false,
       "target_slot": "#monograph-drawer .drawer-cinema (when S01E01 open)",
       "blogger_equivalent": "Video embed iframe at top of Blogger post S01E01",
-      "notes": "لینک دانلود مستقیم در این محیط موجود نیست؛ در گفت‌وگوی قبلی ساخته شده و باید مکان فایل بررسی و در هاست خارجی بارگذاری شود."
+      "notes": "Episode 1 has no video and is not recoverable; text, image and monograph are complete."
     },
     {
       "asset_id": "S01E01-AUDIO_STEM",
@@ -229,13 +229,13 @@
       "type": "video_mp4",
       "filename": "Sun_S01E02_NatGeo_Ultimate_FA.mp4",
       "repo_path": null,
-      "status": "external_host_required",
-      "direct_download_url": null,
+      "status": "ready",
+      "direct_download_url": "https://github.com/space-cast-merlin/cosmos-atelier/releases/download/s01e02-videos/Sun_S01E02_NatGeo_Ultimate_FA.mp4",
       "reported_size_mb": 255.08,
       "exceeds_github_100mb_limit": true,
       "target_slot": "#monograph-drawer .drawer-cinema (when S01E02 open)",
       "blogger_equivalent": "Video embed iframe at top of Blogger post S01E02",
-      "notes": "بالاتر از سقف ۱۰۰ مگابایت گیت‌هاب است (255.08 MB). باید روی YouTube/Aparat/Cloudflare R2/GitHub Releases میزبانی شود. لینک دانلود مستقیم در این بسته موجود نیست."
+      "notes": "Published on GitHub Releases and linked from the site."
     },
     {
       "asset_id": "S01E02-VID-ALT",
@@ -243,26 +243,26 @@
       "type": "video_mp4",
       "filename": "Sun_S01E02_Documentary_FA.mp4",
       "repo_path": null,
-      "status": "external_host_required",
-      "direct_download_url": null,
+      "status": "ready",
+      "direct_download_url": "https://github.com/space-cast-merlin/cosmos-atelier/releases/download/s01e02-videos/Sun_S01E02_Documentary_FA.mp4",
       "reported_size_mb": 110.21,
       "exceeds_github_100mb_limit": true,
       "target_slot": "Optional alternate embed slot inside S01E02 drawer (.drawer-cinema)",
       "blogger_equivalent": "External video embed iframe in S01E02 Blogger post",
-      "notes": "لینک دانلود مستقیم موجود نیست. Exceeds GitHub 100 MB per-file hard limit (110.21 MB). Must be hosted externally (YouTube, Aparat, Cloudflare R2, or GitHub Releases)."
+      "notes": "Published on GitHub Releases and linked from the site."
     },
     {
       "asset_id": "S01E02-AUDIO_STEM",
       "episode_id": "S01E02",
       "type": "audio_stem",
       "expected_format": ".wav/.mp3",
-      "filename": null,
-      "repo_path": null,
-      "status": "not_built",
+      "filename": "ep02_ch01_hook.wav .. ep02_ch05_myth_outro.wav",
+      "repo_path": "assets/s01e02/",
+      "status": "ready",
       "direct_download_url": null,
       "target_slot": "Drawer / external video player track (S01E02)",
       "blogger_equivalent": "Optional transcript/caption block in Blogger post S01E02",
-      "notes": "هنوز ساخته نشده / به‌صورت جداگانه خروجی گرفته نشده است (فایل صوتی مستقل نریشن/موسیقی). لینک دانلود مستقیم موجود نیست."
+      "notes": "Five chapter WAV files are present in assets/s01e02/."
     },
     {
       "asset_id": "S01E02-SUBTITLE_SRT",

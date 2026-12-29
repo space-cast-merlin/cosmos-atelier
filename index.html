@@ -4,6 +4,15 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>آتلیه کیهان | COSMOS ATELIER — نسخه سطح ۷</title>
+<meta name="description" content="آتلیه کیهان | COSMOS ATELIER — مجلهٔ مستند نجوم فارسی و انگلیسی، فصل اول در هشت قسمت، با فیلم‌های قسمت دوم خورشید." />
+<meta name="theme-color" content="#07080B" />
+<link rel="canonical" href="https://space-cast-merlin.github.io/cosmos-atelier/" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="آتلیه کیهان | COSMOS ATELIER" />
+<meta property="og:description" content="مجلهٔ مستند نجوم فارسی و انگلیسی، فصل اول در هشت قسمت." />
+<meta property="og:url" content="https://space-cast-merlin.github.io/cosmos-atelier/" />
+<meta name="twitter:card" content="summary" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2307080B'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23E0A358'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='9' fill='none' stroke='%23F2EDE4' stroke-width='3' transform='rotate(-18 32 32)'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -1470,6 +1479,12 @@
     .scale-strip { grid-template-columns: 1fr; }
     .obs-hud { width: calc(100% - 2rem); max-width: 280px; }
   }
+
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .film-links { display:flex; flex-wrap:wrap; gap:.65rem; padding:1rem 1.25rem 0; }
+  .film-links a { color:var(--ink); border:1px solid var(--line-strong); border-radius:999px; padding:.55rem .9rem; text-decoration:none; }
+  .film-links a:hover { border-color:var(--accent); }
+  @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; } }
 </style>
 </head>
 <body>
@@ -1502,12 +1517,12 @@
   </div>
 
   <div class="header-controls">
-    <button class="pill-btn" id="sound-toggle" type="button" aria-pressed="false" title="Cosmic Ambient Sound">
+    <button class="pill-btn" id="sound-toggle" type="button" aria-pressed="false" aria-label="Cosmic ambient sound" title="Cosmic Ambient Sound">
       <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
       <span id="sound-label">SFX</span>
     </button>
-    <button class="pill-btn" id="theme-toggle" type="button" title="Toggle Theme">◐</button>
-    <button class="pill-btn" id="lang-toggle" type="button" title="Switch Language">EN</button>
+    <button class="pill-btn" id="theme-toggle" type="button" title="Toggle Theme" aria-label="Toggle theme">◐</button>
+    <button class="pill-btn" id="lang-toggle" type="button" title="Switch Language" aria-label="Switch language">EN</button>
   </div>
 </header>
 
@@ -1602,9 +1617,9 @@
       <div class="obs-scroll-hint" id="obs-scroll-hint" data-i18n="obsScrollHint">Drag: Rotate · Ctrl+Wheel or +/−: Zoom</div>
 
       <div class="obs-zoom-bar">
-        <button class="zoom-btn" id="zoom-in" type="button" title="Zoom In">+</button>
-        <button class="zoom-btn" id="zoom-out" type="button" title="Zoom Out">−</button>
-        <button class="zoom-btn" id="zoom-reset" type="button" title="Reset Camera">↺</button>
+        <button class="zoom-btn" id="zoom-in" type="button" title="Zoom In" aria-label="Zoom in">+</button>
+        <button class="zoom-btn" id="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out">−</button>
+        <button class="zoom-btn" id="zoom-reset" type="button" title="Reset Camera" aria-label="Reset camera">↺</button>
       </div>
     </div>
 
@@ -1720,7 +1735,7 @@
     <img id="drawer-img" src="" alt="" />
     <span class="cinema-slot-tag" id="drawer-film-slot"></span>
   </div>
-
+  <div class="film-links" id="drawer-film-links" aria-label="Episode films"></div>
   <div class="drawer-content" id="drawer-content">
     <div>
       <span class="eyebrow" id="drawer-kicker"></span>
@@ -1767,7 +1782,7 @@
   const EPISODES = [
     {
       id: "S01E01", order: 1, accent: "#C9A96E", rgb: "201, 169, 110",
-      img: IMG.E01, dist: "10⁰ → 10²⁶ m", film: "Astronomy_Day01_Scale_FA.mp4",
+      img: IMG.E01, dist: "10⁰ → 10²⁶ m", film: null, filmStatusFa: "قسمت ۱ ویدیو ندارد و قابل بازیابی نیست.", filmStatusEn: "Episode 1 has no video and is not recoverable.",
       titleFa: "مقیاس کیهان", titleEn: "Scale of the Cosmos",
       kickerFa: "فصل اول · قسمت ۱ · آغاز ادراک", kickerEn: "S01 · EPISODE 01 · LOGARITHMIC REALITY",
       summaryFa: "از ابعاد یک پروتون تا دیواره‌ی بزرگ کیهانی؛ بازتعریف معنای اندازه، زمانِ سفرِ نور و فروتنیِ انسان در برابر وسعتی ۲۶ مرتبه بزرگ‌تر.",
@@ -1798,7 +1813,7 @@
     },
     {
       id: "S01E02", order: 2, accent: "#E0A358", rgb: "224, 163, 88",
-      img: IMG.E02, dist: "0.0046 AU", film: "Sun_S01E02_NatGeo_Ultimate_FA.mp4",
+      img: IMG.E02, dist: "0.0046 AU", film: "Sun_S01E02_NatGeo_Ultimate_FA.mp4", films: [{labelFa:"تماشای نسخهٔ مستند",labelEn:"Watch documentary version",url:"https://github.com/space-cast-merlin/cosmos-atelier/releases/download/s01e02-videos/Sun_S01E02_Documentary_FA.mp4"},{labelFa:"تماشای نسخهٔ NatGeo",labelEn:"Watch NatGeo version",url:"https://github.com/space-cast-merlin/cosmos-atelier/releases/download/s01e02-videos/Sun_S01E02_NatGeo_Ultimate_FA.mp4"}],
       titleFa: "خورشید: راکتور هسته‌ای", titleEn: "The Sun: Fusion Reactor",
       kickerFa: "فصل اول · قسمت ۲ · موتور حیات", kickerEn: "S01 · EPISODE 02 · STELLAR ENGINE",
       summaryFa: "هر ثانیه ۶۰۰ میلیون تن هیدروژن در هسته‌ای به دمای ۱۵.۷ میلیون کلوین به هلیوم تبدیل می‌شود؛ نوری که امروز روی پوست شما می‌نشیند ده‌ها هزار سال پیش در قلب خورشید متولد شده است.",
@@ -2199,7 +2214,7 @@
       <article class="ep-card ${extraCls}" data-ep-id="${ep.id}" data-accent="${ep.accent}" data-rgb="${ep.rgb}" data-scale="${ep.dist}" style="--ep-accent:${ep.accent};" tabindex="0" role="button" aria-label="${title}">
         <span class="ep-accent-bar"></span>
         <div class="ep-media">
-          <img src="${ep.img}" alt="${ep.titleEn}" loading="lazy" />
+          <img src="${ep.img}" alt="${title}" loading="lazy" decoding="async" />
           <div class="ep-badge-row">
             <span class="ep-code">${ep.id}</span>
             <span class="ep-dist">${ep.dist}</span>
@@ -2210,7 +2225,7 @@
           <h3 class="ep-title serif">${title}</h3>
           <p class="ep-summary">${summary}</p>
           <div class="ep-meta-footer">
-            <span class="mono" style="opacity:0.65;">${ep.film ? 'FILM READY' : 'MONOGRAPH'}</span>
+            <span class="mono" style="opacity:0.65;">${ep.films ? '2 FILMS READY' : (ep.id === 'S01E01' ? 'NO FILM' : 'MONOGRAPH')}</span>
             <span class="ep-open-cta">${openTxt} ${arrow}</span>
           </div>
         </div>
@@ -2381,9 +2396,10 @@
     document.getElementById('drawer-dist').textContent = ep.dist;
     document.getElementById('drawer-img').src = ep.img;
     document.getElementById('drawer-img').alt = ep.titleEn;
-    document.getElementById('drawer-film-slot').textContent = ep.film
-      ? `CINEMA SLOT · ${ep.film}`
-      : `PLATE ARCHIVE · ${ep.id}`;
+    document.getElementById('drawer-film-slot').textContent = ep.films
+      ? `CINEMA · ${ep.films.length} FILMS READY`
+      : (isFa && ep.filmStatusFa ? ep.filmStatusFa : (ep.filmStatusEn || `PLATE ARCHIVE · ${ep.id}`));
+    document.getElementById('drawer-film-links').innerHTML = (ep.films || []).map(f => `<a href="${f.url}" target="_blank" rel="noopener noreferrer">${isFa ? f.labelFa : f.labelEn}</a>`).join('');
     document.getElementById('drawer-kicker').textContent = isFa ? ep.kickerFa : ep.kickerEn;
     document.getElementById('drawer-title').textContent = isFa ? ep.titleFa : ep.titleEn;
     document.getElementById('drawer-quote').textContent = isFa ? ep.quoteFa : ep.quoteEn;

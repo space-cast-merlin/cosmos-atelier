@@ -1,0 +1,235 @@
+{
+  "bundle_name": "cosmos_atelier_S01E02_handoff_bundle.zip",
+  "episode": "Season 1, Episode 2 (خورشید: راکتور هسته‌ای آسمان)",
+  "generated_at": "2026-12-30T10:07:00-05:00",
+  "latest_produced_episode": "S01E02",
+  "episodes_3_to_8_status": "وجود ندارد",
+  "primary_video_delivered_separately": {
+    "file_name": "Astronomy_S01E02_Sun_FA.mp4",
+    "bytes": 91986660,
+    "sha256": "452721646a2de3f892f6d38c672324920be81cf4e7ededabf5903c755f4bfa48",
+    "duration_sec": 194.5,
+    "duration_mmss": "03:14.50",
+    "resolution": "1280x720",
+    "fps": "30/1",
+    "video_codec": "h264",
+    "video_bitrate_bps": 3567442,
+    "audio_codec": "aac",
+    "audio_sample_rate_hz": 48000,
+    "audio_channels": 2,
+    "audio_bitrate_bps": 207212,
+    "total_bitrate_bps": 3783513,
+    "drive_url": "نامشخص / نداریم (در Google Drive آپلود نشده)",
+    "delivery_mode": "پیوست مستقیم همراه این بسته (خارج از زیپ جهت جلوگیری از دوباره‌دانلود/حجم زیاد)",
+    "distinct_from_existing_user_files": true,
+    "notes": "نسخه و تدوین مستقل از دو فایل قبلی کاربر (مدت ۱۹۴.۵ ثانیه در برابر ۲۲۰.۲ و ۲۶۳.۷۰ ثانیه؛ ۲۰ نمای واقعی NASA SDO/Parker + زیرنویس‌های متصل فارسی RTL + گویندگی fa-IR Charon + پد فضایی −25 dB)."
+  },
+  "existing_user_held_variants_not_in_workspace": [
+    {
+      "file_name": "Sun_S01E02_Documentary_FA.mp4",
+      "bytes": 110207822,
+      "duration_sec": 220.2,
+      "resolution": "1280x720",
+      "fps": 25,
+      "status": "موجود نزد کاربر (در این محیط کار نیست؛ متفاوت از نسخه این گفتگو)",
+      "sha256": "نامشخص / نداریم",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "file_name": "Sun_S01E02_NatGeo_Ultimate_FA.mp4",
+      "bytes": 255084083,
+      "duration_sec": 263.7,
+      "resolution": "1920x1080",
+      "fps": 30,
+      "status": "موجود نزد کاربر (در این محیط کار نیست؛ متفاوت از نسخه این گفتگو)",
+      "sha256": "نامشخص / نداریم",
+      "drive_url": "نامشخص / نداریم"
+    }
+  ],
+  "related_workspace_files_not_in_zip": [
+    {
+      "file_name": "Astronomy_Day01_Scale_FA.mp4",
+      "bytes": 16175836,
+      "sha256": "d88ba0b8196c106199aab0f7a84910e2bc4c7e773768c83e26e6deec4a03d74c",
+      "duration_sec": 65.6,
+      "duration_mmss": "01:05.60",
+      "resolution": "1280x720",
+      "fps": "30/1",
+      "video_codec": "h264",
+      "audio_codec": "aac",
+      "drive_url": "نامشخص / نداریم (در Google Drive آپلود نشده)",
+      "delivery_mode": "موجود در محیط کار (خارج از بسته قسمت ۲)"
+    },
+    {
+      "file_name": "master_audio.wav",
+      "bytes": 37342124,
+      "sha256": "f2deef4fc1754232998984b0c9ce1c3cbc8bee73882b4895b79fc0e0e4c0f251",
+      "duration_sec": 194.49,
+      "format": "PCM 16-bit stereo 48kHz (Voice + -25 dB ambient pad)",
+      "drive_url": "نامشخص / نداریم",
+      "included_in_zip": false,
+      "notes": "به دلیل حجم ~۳۶ مگابایتی در زیپ قرار نگرفته؛ قطعات صوتی اصلی گویندگی داخل پوشه assets/audio موجودند."
+    }
+  ],
+  "bundled_assets_in_zip": [
+    {
+      "zip_path": "assets/audio/s01e02_p1_hook.wav",
+      "bytes": 1247084,
+      "sha256": "1f264ba9b3762e603a670b2a4aed3ec85c0234bcbf93e4662fd9f333dedabbe6",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/audio/s01e02_p2_fusion.wav",
+      "bytes": 1621004,
+      "sha256": "cfacb8b0f53532d4600ce71683e72ba3173cb9e9211d268d5cd2b0c1a285eb3e",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/audio/s01e02_p3_emc2.wav",
+      "bytes": 1688204,
+      "sha256": "dfc3c850862b6da908ec4500821dcc7bf5e63750a21328c18718546e91cd1e50",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/audio/s01e02_p4_randomwalk.wav",
+      "bytes": 1640684,
+      "sha256": "1dc05f1de6518f05949c8a1ef162601976ff1747cfc722ced37f31d4eac48844",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/audio/s01e02_p5_surface.wav",
+      "bytes": 1442444,
+      "sha256": "72a068cffc59c2cc0a86f334fe5e8df44e7f7d6bcee6ec899e46ef69f88f8745",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/audio/s01e02_p6_parker_outro.wav",
+      "bytes": 1403564,
+      "sha256": "fb08ed30d5119497124a0540ef1cab71e6b43dbe109aac6ab0c85bf876b3ddb5",
+      "type": "narration_tts_wav",
+      "voice": "fa-IR Charon",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c1.png",
+      "bytes": 22319,
+      "sha256": "caeedaf0d5573a40bc765f0d92c7e52b725123caf020eb7099d1f3d8376ebaf1",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c2.png",
+      "bytes": 24627,
+      "sha256": "df8e72e6f1d4341f103d7c5b6286d69793eb569946ec7082c72fb75a726a3d89",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c3.png",
+      "bytes": 23180,
+      "sha256": "d8ebfe92efa615e97b61d8170f29695e646ec70fac1c75b2597ddb39bc1b2445",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c4.png",
+      "bytes": 22266,
+      "sha256": "540b9b7f77c1a038f46889d71bb766600d65f22982a2ce90eff45db460c7139f",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c5.png",
+      "bytes": 22474,
+      "sha256": "78d52055ba4e64952bd116b5656cfc8e39fb5b29b5c1a31154a40327af6c61d3",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/overlays/ov_c6.png",
+      "bytes": 22297,
+      "sha256": "61a4c5f868862028eb48e0649272953cec0c0831c652a317260a5d14f736ccde",
+      "type": "rtl_lower_third_png",
+      "resolution": "1280x720 RGBA",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c1.jpg",
+      "bytes": 103446,
+      "sha256": "73371cd46a7b593d40272e9ab3add0652a67b8e14b55b8920884031909b0b189",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c2.jpg",
+      "bytes": 78659,
+      "sha256": "668f0579bfd5fe385367c67010d11030a6a4b517ed47f7ecf24087bb9d74f7d8",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c3.jpg",
+      "bytes": 66814,
+      "sha256": "5541d37d5b9fc54945dd288bf4516a6cf57b0479d79d3325e07da1ab5326da64",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c4.jpg",
+      "bytes": 122718,
+      "sha256": "1e143f7c0eabe97bbbf0455bdfe837a2e8272c24740796d0619e090659952e9b",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c5.jpg",
+      "bytes": 88007,
+      "sha256": "e08a184ab9a6f80106a0e33f528f082e3d2aa9e5ee766dec6d14a70bed79fc87",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_c6.jpg",
+      "bytes": 62108,
+      "sha256": "ae3c8400b0fada38a5c5040b4485b63cde573c80fbc8f82bfcc7895ef375a0cf",
+      "type": "verification_frame_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/thumbnails/verify_s01e02.jpg",
+      "bytes": 308023,
+      "sha256": "6e7e9f5ea47933d2e56bd4525f3e06870bd15bd1b0fcfd2d64e6ffb67668d315",
+      "type": "contact_sheet_jpg",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/production/timings.json",
+      "bytes": 747,
+      "sha256": "45846ded2e5a720f106d26aca9225c6097d85b0c176e46431bc7e46f11db24d1",
+      "type": "production_metadata",
+      "drive_url": "نامشخص / نداریم"
+    },
+    {
+      "zip_path": "assets/production/build_s01e02.py",
+      "bytes": 14604,
+      "sha256": "c2d6c87c8a1ca25860b9c0908b42724f1a3c7d242e417ed4303628866e7308e3",
+      "type": "production_metadata",
+      "drive_url": "نامشخص / نداریم"
+    }
+  ]
+}

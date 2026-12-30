@@ -1,0 +1,42 @@
+{
+  "total_dur": 194.49,
+  "pad_rms_db": -25.0,
+  "chapters": [
+    {
+      "id": "c1",
+      "speech_start": 0.6,
+      "speech_end": 26.58,
+      "speech_dur": 25.98
+    },
+    {
+      "id": "c2",
+      "speech_start": 27.28,
+      "speech_end": 61.05,
+      "speech_dur": 33.77
+    },
+    {
+      "id": "c3",
+      "speech_start": 61.75,
+      "speech_end": 96.92,
+      "speech_dur": 35.17
+    },
+    {
+      "id": "c4",
+      "speech_start": 97.62,
+      "speech_end": 131.8,
+      "speech_dur": 34.18
+    },
+    {
+      "id": "c5",
+      "speech_start": 132.5,
+      "speech_end": 162.55,
+      "speech_dur": 30.05
+    },
+    {
+      "id": "c6",
+      "speech_start": 163.25,
+      "speech_end": 192.49,
+      "speech_dur": 29.24
+    }
+  ]
+}

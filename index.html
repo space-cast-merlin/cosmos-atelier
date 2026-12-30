@@ -849,6 +849,7 @@
     color: rgba(242, 237, 228, 0.5);
   }
   .obs-stat strong {
+    white-space: nowrap;
     font-family: var(--font-mono);
     font-size: 0.76rem;
     color: #F6F1E8;
@@ -981,6 +982,17 @@
   }
 
   .hidden { display: none !important; }
+  .body-select {
+    height: 32px; max-width: 240px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(10,12,18,0.92);
+    color: #F2EDE4; font-family: inherit; font-size: 0.76rem; padding: 0 0.7rem; cursor: pointer;
+  }
+  .ctrl-btn.toggle-on { border-color: var(--accent); background: rgba(var(--accent-rgb),0.22); color:#FFF; }
+  .scale-note {
+    flex-basis: 100%; font-size: 0.72rem; line-height: 1.7;
+    color: rgba(242,237,228,0.66); border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.55rem;
+  }
+  .scale-note strong { color: var(--accent); font-weight: 600; }
 
   /* Light-cone telemetry chips */
   .lc-chips {
@@ -1747,9 +1759,16 @@
         <button class="ctrl-btn" id="orrery-play" type="button" data-i18n="btnPause">توقف</button>
         <label>
           <span data-i18n="lblSpeed">سرعت مداری</span>
-          <input type="range" id="orrery-speed" min="10" max="300" value="90" />
+          <input type="range" id="orrery-speed" min="10" max="3000" value="90" />
         </label>
+        <select class="body-select" id="orrery-body-select" aria-label="انتخاب جرم آسمانی"></select>
         <div class="body-pills" id="orrery-body-pills"></div>
+        <button class="ctrl-btn" id="scale-dist" type="button">فاصله: فشرده (فرمول روی صفحه)</button>
+        <button class="ctrl-btn" id="scale-size" type="button">اندازه اجرام کوچک: نشانگر بزرگ‌نمایی‌شده</button>
+        <button class="ctrl-btn toggle-on" id="layer-small" type="button">اجرام کوچک</button>
+        <button class="ctrl-btn toggle-on" id="layer-pop" type="button">جمعیت‌ها (کمربندها و ابر اورت)</button>
+        <button class="ctrl-btn toggle-on" id="layer-bounds" type="button">مرزها (هلیوپاز تا هیل)</button>
+        <div class="scale-note" id="scale-note"></div>
       </div>
 
       <!-- Light Cone controls -->
@@ -2694,6 +2713,7 @@
     renderGallery();
     buildRailDots();
     buildOrreryPills();
+    if (typeof updateScaleNote === 'function') updateScaleNote();
     updateObsHud();
     if (state.drawerIdx >= 0) populateDrawer(state.drawerIdx);
   }
@@ -2721,6 +2741,22 @@
   // (IAU nominal solar radius; planet mean radii from NASA planetary fact
   // sheets), so every Sun/planet and planet/planet size ratio is the real one.
   // Labels, selection rings and click proxies are locators only, not bodies.
+  // Scale modes. Distance: 'compressed' = display a = 9.4 * a_AU^0.35 (explicit
+  // power-law compression, stated on screen); 'true' = display a = 9.4 * a_AU,
+  // i.e. every distance ratio is the real linear ratio (Earth orbit = 9.4 units).
+  // Size: Sun + 8 planets always share one true linear size scale. Small bodies
+  // would be sub-pixel at that scale, so 'locator' enlarges only them to a minimum
+  // marker size and the HUD states the exact enlargement factor per body;
+  // 'true' removes even that. Orbital speed ratios are always Kepler III (n=a^-1.5).
+  let orreryScale = { dist: 'compressed', size: 'locator', small: true, pop: true, bounds: true };
+  let applyOrreryScale = null;   // set by the Three.js scene
+  let applyOrreryLayers = null;  // set by the Three.js scene
+  function displayA(aAU) {
+    if (!aAU || aAU <= 0) return 0;
+    return orreryScale.dist === 'true' ? 9.4 * aAU : 9.4 * Math.pow(aAU, 0.35);
+  }
+  function maxCamDist() { return orreryScale.dist === 'true' ? 1600000 : 1500; }
+  function defaultOrreryDist() { return orreryScale.dist === 'true' ? 430 : 86; }
   const SUN_DISPLAY_RADIUS = 4.6;
   const realRadius = (km) => km * SUN_DISPLAY_RADIUS / 695700;
   const SOLAR_BODIES = [
@@ -2735,6 +2771,86 @@
     { id: 'uranus',  nameFa: 'اورانوس',            nameEn: 'Uranus',           rAU: 19.18916464, a: 26.44, e: 0.04725744, period: 84.059, radius: realRadius(25362), color: '#8CC4CF', tilt: '97.77°', light: '159:35', incl: 0.77263783, meanLong: 313.23810451, longPeri: 170.9542763, longNode: 74.01692503, descFa: 'غول یخی که تقریباً به‌صورت افقی در مدار خود می‌غلتد.', descEn: 'Ice giant rolling nearly sideways on its orbital plane.' },
     { id: 'neptune', nameFa: 'نپتون',              nameEn: 'Neptune',          rAU: 30.06992276, a: 30.94, e: 0.00859048, period: 164.8916, radius: realRadius(24622), color: '#6E95BA', tilt: '28.32°', light: '250:05', incl: 1.77004347, meanLong: -55.12002969, longPeri: 44.96476227, longNode: 131.78422574, descFa: 'دورترین سیاره اصلی با تندبادهای مافوق‌صوت ۲۱۰۰ کیلومتری.', descEn: 'Outer sapphire sentinel driven by supersonic 2,100 km/h methane winds.' }
   ];
+
+  // Small bodies: osculating Keplerian elements from NASA JPL Small-Body
+  // Database (SBDB API, retrieved 2026-12-30; epoch JD per body, equinox J2000),
+  // propagated two-body to the J2000 epoch of the planet elements above
+  // (meanLong = longPeri + M_epoch + n*(2451545.0 - epoch)). Diameters: NASA
+  // dwarf-planet pages for the five recognised dwarfs; mission/literature mean
+  // diameters otherwise, diaApprox=true where the value is an estimate and
+  // radiusKm=null (نامشخص) where no reliable diameter exists - never invented.
+  // Bernardinelli-Bernstein (a ~ 61,265 AU, aphelion ~ 122,500 AU) is the
+  // farthest-aphelion bound body in the set, inside the Sun's Hill sphere.
+  const SMALL_BODIES = [
+    { id: 'ceres', nameFa: 'سرس', nameEn: 'Ceres', catFa: 'سیاره کوتوله · کمربند سیارکی', catEn: 'Dwarf planet · asteroid belt', rAU: 2.7655526, e: 0.079692295, period: 4.5991003, radiusKm: 469.7, diaApprox: false, color: '#B8AFA2', tilt: 'نامشخص', incl: 10.588028, meanLong: -1641.2544, longPeri: 153.54284, longNode: 80.248627, qAU: 2.5451594, QAU: 2.9859458, epochJD: 2461200.5 },
+    { id: 'vesta', nameFa: 'وستا', nameEn: 'Vesta', catFa: 'کمربند سیارکی', catEn: 'Asteroid belt', rAU: 2.361366, e: 0.090203744, period: 3.6286489, radiusKm: 262.7, diaApprox: false, color: '#C9B18C', tilt: 'نامشخص', incl: 7.1439255, meanLong: -2286.251, longPeri: 255.16994, longNode: 103.70129, qAU: 2.1483619, QAU: 2.57437, epochJD: 2461200.5 },
+    { id: 'pallas', nameFa: 'پالاس', nameEn: 'Pallas', catFa: 'کمربند سیارکی', catEn: 'Asteroid belt', rAU: 2.769559, e: 0.2307001, period: 4.6090979, radiusKm: 256, diaApprox: true, color: '#A9B4BC', tilt: 'نامشخص', incl: 34.932793, meanLong: -1326.6221, longPeri: 483.85654, longNode: 172.88662, qAU: 2.1306215, QAU: 3.4084966, epochJD: 2461200.5 },
+    { id: 'hygiea', nameFa: 'هایجیئا', nameEn: 'Hygiea', catFa: 'کمربند سیارکی', catEn: 'Asteroid belt', rAU: 3.150974, e: 0.10670927, period: 5.5932887, radiusKm: 217, diaApprox: true, color: '#8E9AA3', tilt: 'نامشخص', incl: 3.8295299, meanLong: -853.84173, longPeri: 595.54413, longNode: 283.11989, qAU: 2.8147359, QAU: 3.4872122, epochJD: 2461200.5 },
+    { id: 'juno', nameFa: 'یونو', nameEn: 'Juno', catFa: 'کمربند سیارکی', catEn: 'Asteroid belt', rAU: 2.6709895, e: 0.25569998, period: 4.3652415, radiusKm: 123, diaApprox: true, color: '#C2A37E', tilt: 'نامشخص', incl: 12.986592, meanLong: -1499.6317, longPeri: 417.70667, longNode: 169.8116, qAU: 1.9880175, QAU: 3.3539615, epochJD: 2461200.5 },
+    { id: 'eros', nameFa: 'اروس', nameEn: 'Eros', catFa: 'نزدیک زمین', catEn: 'Near-Earth', rAU: 1.4582437, e: 0.22287796, period: 1.7609425, radiusKm: 8.4, diaApprox: true, color: '#C08A5E', tilt: 'نامشخص', incl: 10.828544, meanLong: -4858.5305, longPeri: 483.1861, longNode: 304.26797, qAU: 1.1332333, QAU: 1.7832541, epochJD: 2461200.5 },
+    { id: 'bennu', nameFa: 'بنو', nameEn: 'Bennu', catFa: 'نزدیک زمین', catEn: 'Near-Earth', rAU: 1.126391, e: 0.20374508, period: 1.1954565, radiusKm: 0.245, diaApprox: false, color: '#7E7A72', tilt: 'نامشخص', incl: 6.0349438, meanLong: -3142.2856, longPeri: 68.283927, longNode: 2.0608662, qAU: 0.8968944, QAU: 1.3558877, epochJD: 2455562.5 },
+    { id: 'apophis', nameFa: 'آپوفیس', nameEn: 'Apophis', catFa: 'نزدیک زمین', catEn: 'Near-Earth', rAU: 0.92235922, e: 0.19114923, period: 0.8858295, radiusKm: 0.185, diaApprox: true, color: '#B09A7A', tilt: 'نامشخص', incl: 3.3409969, meanLong: -10237.174, longPeri: 330.57322, longNode: 203.89365, qAU: 0.74605097, QAU: 1.0986675, epochJD: 2461200.5 },
+    { id: 'hektor', nameFa: 'هکتور', nameEn: 'Hektor', catFa: 'تروجان مشتری L4', catEn: 'Jupiter Trojan L4', rAU: 5.2769861, e: 0.024344892, period: 12.12213, radiusKm: 112.5, diaApprox: true, color: '#A67C5B', tilt: 'نامشخص', incl: 18.147152, meanLong: -236.05014, longPeri: 524.09071, longNode: 342.80185, qAU: 5.1485184, QAU: 5.4054538, epochJD: 2461200.5 },
+    { id: 'patroclus', nameFa: 'پاتروکلوس', nameEn: 'Patroclus', catFa: 'تروجان مشتری L5', catEn: 'Jupiter Trojan L5', rAU: 5.2059752, e: 0.13914679, period: 11.878269, radiusKm: 70, diaApprox: true, color: '#96755A', tilt: 'نامشخص', incl: 22.063591, meanLong: -389.30904, longPeri: 353.18742, longNode: 44.349688, qAU: 4.4815804, QAU: 5.9303699, epochJD: 2461200.5 },
+    { id: 'achilles', nameFa: 'آخیلوس', nameEn: 'Achilles', catFa: 'تروجان مشتری L4', catEn: 'Jupiter Trojan L4', rAU: 5.215907, e: 0.14811752, period: 11.912276, radiusKm: 67.5, diaApprox: true, color: '#8F7A63', tilt: 'نامشخص', incl: 10.315073, meanLong: -254.72628, longPeri: 450.84453, longNode: 316.52989, qAU: 4.4433398, QAU: 5.9884742, epochJD: 2461200.5 },
+    { id: 'chiron', nameFa: 'کایرون', nameEn: 'Chiron', catFa: 'سنتور', catEn: 'Centaur', rAU: 13.684268, e: 0.37976563, period: 50.621189, radiusKm: 109, diaApprox: true, color: '#9DB3B8', tilt: 'نامشخص', incl: 6.9305745, meanLong: 577.30877, longPeri: 548.58396, longNode: 209.29613, qAU: 8.4874531, QAU: 18.881082, epochJD: 2461200.5 },
+    { id: 'chariklo', nameFa: 'کاریکلو', nameEn: 'Chariklo', catFa: 'سنتور حلقه‌دار', catEn: 'Ringed centaur', rAU: 15.734373, e: 0.17081959, period: 62.412873, radiusKm: 151, diaApprox: true, color: '#B7A6C9', tilt: 'نامشخص', incl: 23.431904, meanLong: 519.29547, longPeri: 541.6835, longNode: 300.47689, qAU: 13.046634, QAU: 18.422112, epochJD: 2461200.5 },
+    { id: 'pholus', nameFa: 'فولوس', nameEn: 'Pholus', catFa: 'سنتور', catEn: 'Centaur', rAU: 20.289654, e: 0.5746873, period: 91.392798, radiusKm: 92.5, diaApprox: true, color: '#C98A6B', tilt: 'نامشخص', incl: 24.760688, meanLong: 506.43986, longPeri: 474.0673, longNode: 119.28639, qAU: 8.6294477, QAU: 31.949861, epochJD: 2461200.5 },
+    { id: 'nessus', nameFa: 'نسوس', nameEn: 'Nessus', catFa: 'سنتور', catEn: 'Centaur', rAU: 24.505116, e: 0.51838686, period: 121.3068, radiusKm: 35, diaApprox: true, color: '#A88F7D', tilt: 'نامشخص', incl: 15.654598, meanLong: 225.31527, longPeri: 201.61511, longNode: 31.257045, qAU: 11.801986, QAU: 37.208247, epochJD: 2461200.5 },
+    { id: 'pluto', nameFa: 'پلوتو', nameEn: 'Pluto', catFa: 'سیاره کوتوله · کویپر', catEn: 'Dwarf planet · Kuiper', rAU: 39.588629, e: 0.25183788, period: 249.08966, radiusKm: 1188.3, diaApprox: false, color: '#D8B48F', tilt: 'نامشخص', incl: 17.147711, meanLong: 238.77189, longPeri: 224.00139, longNode: 110.29238, qAU: 29.618713, QAU: 49.558546, epochJD: 2457588.5 },
+    { id: 'haumea', nameFa: 'هائومیا', nameEn: 'Haumea', catFa: 'سیاره کوتوله · کویپر', catEn: 'Dwarf planet · Kuiper', rAU: 43.06029, e: 0.19444301, period: 282.56309, radiusKm: 797.5, diaApprox: true, color: '#E8E4DA', tilt: 'نامشخص', incl: 28.208474, meanLong: 552.00769, longPeri: 362.4766, longNode: 121.78606, qAU: 34.687518, QAU: 51.433063, epochJD: 2461200.5 },
+    { id: 'makemake', nameFa: 'ماکی‌ماکی', nameEn: 'Makemake', catFa: 'سیاره کوتوله · کویپر', catEn: 'Dwarf planet · Kuiper', rAU: 45.570933, e: 0.158889, period: 307.63226, radiusKm: 715, diaApprox: true, color: '#D9A679', tilt: 'نامشخص', incl: 29.027856, meanLong: 515.39033, longPeri: 376.38711, longNode: 79.294834, qAU: 38.330213, QAU: 52.811653, epochJD: 2461200.5 },
+    { id: 'quaoar', nameFa: 'کوائوآر', nameEn: 'Quaoar', catFa: 'نامزد سیاره کوتوله · کویپر', catEn: 'Dwarf candidate · Kuiper', rAU: 43.156176, e: 0.035200193, period: 283.50742, radiusKm: 555, diaApprox: true, color: '#C9B8A3', tilt: 'نامشخص', incl: 7.9915758, meanLong: 611.40978, longPeri: 352.12817, longNode: 188.91912, qAU: 41.637071, QAU: 44.675282, epochJD: 2461200.5 },
+    { id: 'orcus', nameFa: 'اورکوس', nameEn: 'Orcus', catFa: 'نامزد سیاره کوتوله · پلوتینو', catEn: 'Dwarf candidate · plutino', rAU: 39.376865, e: 0.22052406, period: 247.09372, radiusKm: 455, diaApprox: true, color: '#BFC5CC', tilt: 'نامشخص', incl: 20.55681, meanLong: 492.55726, longPeri: 341.97384, longNode: 268.40535, qAU: 30.693319, QAU: 48.060412, epochJD: 2461200.5 },
+    { id: 'salacia', nameFa: 'سالاسیا', nameEn: 'Salacia', catFa: 'نامزد سیاره کوتوله · کویپر', catEn: 'Dwarf candidate · Kuiper', rAU: 42.055212, e: 0.10460398, period: 272.72801, radiusKm: 423, diaApprox: true, color: '#AFC2C9', tilt: 'نامشخص', incl: 23.927199, meanLong: 689.01572, longPeri: 589.23165, longNode: 280.25434, qAU: 37.65607, QAU: 46.454355, epochJD: 2461200.5 },
+    { id: 'varda', nameFa: 'واردا', nameEn: 'Varda', catFa: 'نامزد سیاره کوتوله · کویپر', catEn: 'Dwarf candidate · Kuiper', rAU: 45.553793, e: 0.1422792, period: 307.45872, radiusKm: 370, diaApprox: true, color: '#CBB7A0', tilt: 'نامشخص', incl: 21.51272, meanLong: 615.25886, longPeri: 368.91954, longNode: 184.07619, qAU: 39.072436, QAU: 52.03515, epochJD: 2461200.5 },
+    { id: 'ixion', nameFa: 'ایکسیون', nameEn: 'Ixion', catFa: 'پلوتینو', catEn: 'Plutino', rAU: 39.346465, e: 0.24356093, period: 246.80763, radiusKm: null, diaApprox: true, color: '#B59A7E', tilt: 'نامشخص', incl: 19.662515, meanLong: 628.11229, longPeri: 371.70316, longNode: 71.080826, qAU: 29.763203, QAU: 48.929726, epochJD: 2461200.5 },
+    { id: 'varuna', nameFa: 'وارونا', nameEn: 'Varuna', catFa: 'کویپر کلاسیک', catEn: 'Classical Kuiper', rAU: 43.200023, e: 0.051615437, period: 283.9396, radiusKm: 327, diaApprox: true, color: '#A8B8C4', tilt: 'نامشخص', incl: 17.140544, meanLong: 452.72666, longPeri: 370.57481, longNode: 97.215834, qAU: 40.970235, QAU: 45.429811, epochJD: 2461200.5 },
+    { id: 'albion', nameFa: 'آلبیون', nameEn: 'Albion', catFa: 'کویپر کلاسیک', catEn: 'Classical Kuiper', rAU: 44.13128, e: 0.071155761, period: 293.17018, radiusKm: null, diaApprox: true, color: '#93A7B5', tilt: 'نامشخص', incl: 2.1879864, meanLong: 369.67863, longPeri: 365.88139, longNode: 359.50242, qAU: 40.991085, QAU: 47.271475, epochJD: 2461200.5 },
+    { id: 'arrokoth', nameFa: 'آروکوت', nameEn: 'Arrokoth', catFa: 'کویپر کلاسیک سرد', catEn: 'Cold classical Kuiper', rAU: 44.052578, e: 0.035557176, period: 292.38629, radiusKm: 15.5, diaApprox: true, color: '#C08B66', tilt: 'نامشخص', incl: 2.4506139, meanLong: 626.32459, longPeri: 347.88847, longNode: 159.03773, qAU: 42.486193, QAU: 45.618964, epochJD: 2461200.5 },
+    { id: 'eris', nameFa: 'اریس', nameEn: 'Eris', catFa: 'سیاره کوتوله · دیسک پراکنده', catEn: 'Dwarf planet · scattered disc', rAU: 67.933947, e: 0.43823853, period: 559.92553, radiusKm: 1163, diaApprox: false, color: '#D9D9D9', tilt: 'نامشخص', incl: 43.925828, meanLong: 381.57806, longPeri: 186.79969, longNode: 36.00477, qAU: 38.162674, QAU: 97.70522, epochJD: 2461200.5 },
+    { id: 'gonggong', nameFa: 'گونگ‌گونگ', nameEn: 'Gonggong', catFa: 'نامزد سیاره کوتوله · دیسک پراکنده', catEn: 'Dwarf candidate · scattered', rAU: 66.866666, e: 0.504251, period: 546.78237, radiusKm: 615, diaApprox: true, color: '#C97B5A', tilt: 'نامشخص', incl: 30.899067, meanLong: 637.72153, longPeri: 543.4616, longNode: 336.83832, qAU: 33.149083, QAU: 100.58425, epochJD: 2461200.5 },
+    { id: 'deedee', nameFa: 'دی‌دی', nameEn: 'DeeDee', catFa: 'دیسک پراکنده', catEn: 'Scattered disc', rAU: 109.73011, e: 0.64907874, period: 1149.4465, radiusKm: 317.5, diaApprox: true, color: '#B8A8C9', tilt: 'نامشخص', incl: 26.77643, meanLong: 475.40097, longPeri: 159.94405, longNode: 131.21028, qAU: 38.50663, QAU: 180.9536, epochJD: 2461200.5 },
+    { id: 'farout', nameFa: 'فاراوت', nameEn: 'Farout', catFa: 'دیسک پراکنده', catEn: 'Scattered disc', rAU: 81.907208, e: 0.52448223, period: 741.28154, radiusKm: null, diaApprox: true, color: '#C4B49A', tilt: 'نامشخص', incl: 24.171461, meanLong: 410.62692, longPeri: 262.13546, longNode: 245.27298, qAU: 38.948333, QAU: 124.86608, epochJD: 2461200.5 },
+    { id: 'farfarout', nameFa: 'فارفاراوت', nameEn: 'FarFarOut', catFa: 'دیسک پراکنده · دورترین جرم مشاهده‌شده', catEn: 'Scattered · farthest observed', rAU: 80.178221, e: 0.65544566, period: 717.93417, radiusKm: null, diaApprox: true, color: '#D8C9A8', tilt: 'نامشخص', incl: 18.674897, meanLong: 477.90056, longPeri: 300.07788, longNode: 68.356497, qAU: 27.625754, QAU: 132.73069, epochJD: 2458539.5 },
+    { id: 'vp113', nameFa: '2012 VP113', nameEn: '2012 VP113', catFa: 'جداافتاده', catEn: 'Detached', rAU: 267.52099, e: 0.69855894, period: 4375.5917, radiusKm: null, diaApprox: true, color: '#C9A0B4', tilt: 'نامشخص', incl: 24.001792, meanLong: 386.83722, longPeri: 385.17785, longNode: 90.89262, qAU: 80.641811, QAU: 454.40016, epochJD: 2461200.5 },
+    { id: 'sedna', nameFa: 'سدنا', nameEn: 'Sedna', catFa: 'جداافتاده · ابر اورت درونی', catEn: 'Detached · inner Oort', rAU: 543.71953, e: 0.85988246, period: 12678.34, radiusKm: null, diaApprox: true, color: '#D96C4A', tilt: 'نامشخص', incl: 11.925276, meanLong: 813.45002, longPeri: 455.60494, longNode: 144.50617, qAU: 76.184644, QAU: 1011.2544, epochJD: 2461200.5 },
+    { id: 'leleakuhonua', nameFa: 'لله‌آکوهونوآ', nameEn: 'Leleakuhonua', catFa: 'جداافتاده · دورترین مدار شناخته‌شده', catEn: 'Detached · farthest known orbit', rAU: 1344.9054, e: 0.95190532, period: 49321.65, radiusKm: null, diaApprox: true, color: '#E0B48C', tilt: 'نامشخص', incl: 11.678871, meanLong: 778.78941, longPeri: 419.36379, longNode: 301.13443, qAU: 64.682795, QAU: 2625.128, epochJD: 2461200.5 },
+    { id: 'encke', nameFa: 'انکه', nameEn: 'Encke', catFa: 'دنباله‌دار دوره‌ای', catEn: 'Periodic comet', rAU: 2.2182116, e: 0.84708577, period: 3.3037294, radiusKm: 2.4, diaApprox: true, color: '#C9D8D2', tilt: 'نامشخص', incl: 11.342901, meanLong: -2072.7214, longPeri: 521.29409, longNode: 334.01355, qAU: 0.33919613, QAU: 4.0972271, epochJD: 2460750.5 },
+    { id: 'cg67p', nameFa: 'چوریوموف–گراسیمنکو', nameEn: '67P/C-G', catFa: 'دنباله‌دار خانواده مشتری', catEn: 'Jupiter-family comet', rAU: 3.4622495, e: 0.64090813, period: 6.4422495, radiusKm: 1.95, diaApprox: true, color: '#B5A58E', tilt: 'نامشخص', incl: 7.0402949, meanLong: -809.51222, longPeri: 62.933823, longNode: 50.135574, qAU: 1.2432656, QAU: 5.6812333, epochJD: 2457305.5 },
+    { id: 'schwassmann', nameFa: 'شواسمان–واخمان', nameEn: '29P/S-W', catFa: 'دنباله‌دار سنتوری', catEn: 'Centaur comet', rAU: 6.0459766, e: 0.044798145, period: 14.86619, radiusKm: 30, diaApprox: true, color: '#BFD4D8', tilt: 'نامشخص', incl: 9.3647714, meanLong: -104.01514, longPeri: 363.05362, longNode: 312.39092, qAU: 5.775128, QAU: 6.3168251, epochJD: 2459866.5 },
+    { id: 'halley', nameFa: 'هالی', nameEn: 'Halley', catFa: 'دنباله‌دار دوره‌ای', catEn: 'Periodic comet', rAU: 17.928635, e: 0.967936, period: 75.913819, radiusKm: 5.5, diaApprox: true, color: '#AEE2E8', tilt: 'نامشخص', incl: 162.19053, meanLong: 597.23069, longPeri: 171.34038, longNode: 59.098947, qAU: 0.57486383, QAU: 35.282406, epochJD: 2439875.5 },
+    { id: 'hale-bopp', nameFa: 'هیل–باپ', nameEn: 'Hale-Bopp', catFa: 'دنباله‌دار بلنددوره', catEn: 'Long-period comet', rAU: 177.43338, e: 0.994981, period: 2363.4858, radiusKm: 30, diaApprox: true, color: '#D8ECF2', tilt: 'نامشخص', incl: 89.287594, meanLong: 413.56838, longPeri: 413.14809, longNode: 282.73342, qAU: 0.89053766, QAU: 353.97623, epochJD: 2459837.5 },
+    { id: 'bernardinelli', nameFa: 'برناردینلی–برنشتاین', nameEn: 'Bernardinelli-Bernstein', catFa: 'دنباله‌دار ابر اورت', catEn: 'Oort-cloud comet', rAU: 61265.162, e: 0.99982143, period: 15164230, radiusKm: 68.5, diaApprox: true, color: '#C9DDE8', tilt: 'نامشخص', incl: 95.432411, meanLong: 876.20885, longPeri: 516.20959, longNode: 189.90291, qAU: 10.940085, QAU: 122519.38, epochJD: 2459716.5 },
+  ];
+  const DWARF_IDS = ['ceres','pluto','eris','haumea','makemake'];
+  const CANDIDATE_IDS = ['gonggong','quaoar','orcus','salacia','varda'];
+  const COMET_IDS = ['encke','cg67p','schwassmann','halley','hale-bopp','bernardinelli'];
+  const MAJOR_LABEL_IDS = ['ceres','pluto','eris','haumea','makemake','sedna','halley','chariklo','chiron','leleakuhonua','bernardinelli','farfarout','gonggong'];
+  SMALL_BODIES.forEach(b => {
+    b.small = true;
+    b.a = displayA(b.rAU);
+    b.radius = b.radiusKm ? realRadius(b.radiusKm) : 0.09; // unknown size: locator base only
+    b.descFa = b.catFa + ' · حضیض ' + b.qAU.toFixed(3) + ' AU · اوج ' + (b.QAU >= 100 ? Math.round(b.QAU).toLocaleString('en-US') : b.QAU.toFixed(2)) + ' AU';
+    b.descEn = b.catEn + ' · perihelion ' + b.qAU.toFixed(3) + ' AU · aphelion ' + (b.QAU >= 100 ? Math.round(b.QAU).toLocaleString('en-US') : b.QAU.toFixed(2)) + ' AU';
+  });
+  SOLAR_BODIES.push(...SMALL_BODIES);
+  // Minimum on-screen marker radius in 'locator' size mode (display units)
+  function locatorMinRadius(b) {
+    if (DWARF_IDS.includes(b.id)) return 0.15;
+    if (CANDIDATE_IDS.includes(b.id)) return 0.135;
+    if (COMET_IDS.includes(b.id)) return 0.10;
+    return 0.11;
+  }
+  function displayRadiusFor(b) {
+    if (!b.small || orreryScale.size === 'true') return b.radius;
+    return Math.max(b.radius, locatorMinRadius(b));
+  }
+  function sizeExaggeration(b) {
+    if (!b.small) return 1;
+    if (!b.radiusKm) return null; // نامشخص
+    return displayRadiusFor(b) / b.radius;
+  }
 
   // Vis-viva velocity in km/s: v = sqrt(GM(2/r - 1/a)), GM_sun based,
   // normalised so a circular 1 AU orbit gives 29.7847 km/s.
@@ -2754,14 +2870,26 @@
   const DEG = Math.PI / 180;
   function solveKeplerE(M, e) {
     let m = ((M + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    if (e > 0.8) {
+      // High-eccentricity comets / detached bodies (Hale-Bopp e=0.995,
+      // Bernardinelli-Bernstein e=0.99982): Newton alone can diverge near
+      // perihelion, so bracket E in [-pi, pi] and bisect to machine precision.
+      let lo = -Math.PI, hi = Math.PI;
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (mid - e * Math.sin(mid) < m) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
     let E = m + e * Math.sin(m);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       E -= (E - e * Math.sin(E) - m) / (1 - e * Math.cos(E));
     }
     return E;
   }
   // Display-space point for eccentric anomaly E (Three.js coords: y = ecliptic north)
   function keplerPoint(b, E) {
+    if (b.rAU) b.a = displayA(b.rAU); // honour current distance-scale mode
     const xp = b.a * (Math.cos(E) - b.e);
     const yp = b.a * Math.sqrt(1 - b.e * b.e) * Math.sin(E);
     const w = (b.longPeri - b.longNode) * DEG;   // argument of perihelion
@@ -2785,11 +2913,17 @@
     return keplerStateAtM(b, M0 + earthAdvance * Math.pow(b.rAU / 1.00000261, -1.5)); // n relative to Earth
   }
   function fmtLightTime(rAU) {
-    const sec = Math.round(rAU * 499.004783836); // 1 AU / c in seconds
-    return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+    const sec = rAU * 499.004783836; // 1 AU / c in seconds
+    if (sec >= 86400 * 365.256) return (sec / (86400 * 365.256)).toFixed(2) + ' ly';
+    if (sec >= 86400) return (sec / 86400).toFixed(1) + ' d';
+    if (sec >= 3600) return (sec / 3600).toFixed(2) + ' h';
+    const s = Math.round(sec);
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
   function fmtPeriod(p) {
-    return p < 1 ? Math.round(p * 365.256) + ' d' : p.toFixed(p < 10 ? 2 : 1) + ' yr';
+    if (p < 1) return Math.round(p * 365.256) + ' d';
+    if (p >= 1000) return Math.round(p).toLocaleString('en-US') + ' yr';
+    return p.toFixed(p < 10 ? 2 : 1) + ' yr';
   }
 
   let sunState = { cutaway: 0.48, photonSpeed: 1.0 };
@@ -2850,16 +2984,26 @@
       const st = b.id === 'jwst' ? null : keplerState(b, orreryState.angle);
       const rNow = st ? st.rAU : b.rAU;
       const v = b.rAU > 0 ? visVivaKmS(rNow, b.rAU).toFixed(2) + ' km/s' : '0.00 km/s';
-      eyebrow.textContent = b.id === 'jwst' ? 'LAGRANGE L2 TELEMETRY' : 'NASA KEPLERIAN TELEMETRY';
+      eyebrow.textContent = b.id === 'jwst' ? 'LAGRANGE L2 TELEMETRY'
+        : (b.small ? 'NASA JPL SBDB · KEPLERIAN ELEMENTS' : 'NASA KEPLERIAN TELEMETRY');
       title.textContent = isFa ? b.nameFa : b.nameEn;
       desc.textContent = isFa ? b.descFa : b.descEn;
+      const exag = sizeExaggeration(b);
+      const diaTxt = b.small
+        ? (b.radiusKm ? (b.diaApprox ? '≈ ' : '') + Math.round(b.radiusKm * 2).toLocaleString('en-US') + ' km' : (isFa ? 'نامشخص' : 'unknown'))
+        : '—';
+      const exagTxt = !b.small ? '×1 ' + (isFa ? '(واقعی)' : '(true)')
+        : (exag === null ? (isFa ? 'نامشخص' : 'unknown')
+          : '×' + (exag >= 100 ? Math.round(exag).toLocaleString('en-US') : exag.toFixed(1)));
       stats.innerHTML = `
-        <div class="obs-stat"><span>${isFa ? 'فاصله r' : 'Distance r'}</span><strong>${rNow ? rNow.toFixed(3) + ' AU' : '0 AU'}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'فاصله r' : 'Distance r'}</span><strong>${rNow ? (rNow >= 100 ? Math.round(rNow).toLocaleString('en-US') : rNow.toFixed(3)) + ' AU' : '0 AU'}</strong></div>
         <div class="obs-stat"><span>vis-viva v</span><strong>${v}</strong></div>
         <div class="obs-stat"><span>${isFa ? 'دوره مداری' : 'Period'}</span><strong>${b.period ? fmtPeriod(b.period) : '—'}</strong></div>
         <div class="obs-stat"><span>${isFa ? 'خروج از مرکز' : 'Eccentricity'}</span><strong>${b.e ? b.e.toFixed(4) : '0'}</strong></div>
         <div class="obs-stat"><span>${isFa ? 'زمان نور' : 'Light Time'}</span><strong>${fmtLightTime(rNow)}</strong></div>
-        <div class="obs-stat"><span>${isFa ? 'انحراف' : 'Axial Tilt'}</span><strong>${b.tilt}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'قطر' : 'Diameter'}</span><strong>${diaTxt}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'بزرگ‌نمایی اندازه روی صفحه' : 'On-screen size factor'}</span><strong>${exagTxt}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'انحراف محوری' : 'Axial Tilt'}</span><strong>${b.tilt}</strong></div>
       `;
     } else {
       eyebrow.textContent = 'RELATIVISTIC CAUSALITY · 8:20';
@@ -2879,7 +3023,18 @@
   function buildOrreryPills() {
     const wrap = document.getElementById('orrery-body-pills');
     wrap.innerHTML = '';
-    ['mercury', 'venus', 'earth', 'jwst', 'mars', 'saturn', 'neptune'].forEach(id => {
+    const sel = document.getElementById('orrery-body-select');
+    if (sel) {
+      sel.innerHTML = '';
+      SOLAR_BODIES.filter(b => b.id !== 'sun').forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = (state.lang === 'fa' ? b.nameFa : b.nameEn) + (b.catFa ? ' · ' + (state.lang === 'fa' ? b.catFa : b.catEn) : '');
+        sel.appendChild(opt);
+      });
+      sel.value = orreryState.selectedId;
+    }
+    ['mercury', 'venus', 'earth', 'jwst', 'mars', 'jupiter', 'saturn', 'neptune', 'ceres', 'pluto', 'eris', 'sedna', 'halley', 'bernardinelli'].forEach(id => {
       const b = SOLAR_BODIES.find(x => x.id === id);
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2911,6 +3066,63 @@
   document.getElementById('orrery-speed').addEventListener('input', (e) => {
     orreryState.speed = Number(e.target.value) / 100;
   });
+  function updateScaleNote() {
+    const note = document.getElementById('scale-note');
+    if (!note) return;
+    const isFa = state.lang === 'fa';
+    const distBtn = document.getElementById('scale-dist');
+    const sizeBtn = document.getElementById('scale-size');
+    if (distBtn) distBtn.textContent = isFa
+      ? (orreryScale.dist === 'true' ? 'فاصله: نسبت واقعی خطی' : 'فاصله: فشرده (فرمول روی صفحه)')
+      : (orreryScale.dist === 'true' ? 'Distance: true linear ratio' : 'Distance: compressed (formula shown)');
+    if (sizeBtn) sizeBtn.textContent = isFa
+      ? (orreryScale.size === 'true' ? 'اندازه اجرام کوچک: واقعی' : 'اندازه اجرام کوچک: نشانگر بزرگ‌نمایی‌شده')
+      : (orreryScale.size === 'true' ? 'Small-body size: true' : 'Small-body size: enlarged marker');
+    note.innerHTML = isFa
+      ? '<strong>مقیاس‌ها صریح:</strong> ' + (orreryScale.dist === 'true'
+          ? 'فاصله‌ها با نسبت واقعی خطی‌اند (مدار زمین = ۹٫۴ واحد؛ نپتون ۳۰ برابر، لبه ابر اورت حدود ۱۰۰٬۰۰۰ برابر دورتر از زمین) — برای دیدن لبه منظومه زوم‌اوت کنید.'
+          : 'فاصله‌ها فشرده‌اند: شعاع نمایشی مدار = 9.4 × (a برحسب AU)<sup>0.35</sup> تا کل منظومه تا ابر اورت در یک قاب جا شود؛ نسبت واقعی فاصله‌ها در این حالت حفظ نمی‌شود.')
+        + ' اندازه خورشید و ۸ سیاره همیشه با یک مقیاس خطی واقعی است. '
+        + (orreryScale.size === 'true'
+          ? 'اجرام کوچک هم اندازه واقعی دارند (بیشترشان زیر یک پیکسل‌اند و با برچسب پیدا می‌شوند).'
+          : 'اجرام کوچک تا حداقل اندازه نشانگر بزرگ شده‌اند؛ ضریب دقیق هر جرم در پنل اطلاعاتش نوشته شده است.')
+        + ' سرعت مداری همیشه نسبت واقعی کپلر سوم است (n = a<sup>−1.5</sup>). ماه‌ها: نسبت دوره‌ها واقعی، فاصله و اندازه نشانگر اغراق‌شده. جمعیت‌های کمربندها/ابر اورت توزیع شماتیک‌اند ولی هر ذره مدار کپلری خودش را می‌رود. عناصر مداری اجرام کوچک: NASA JPL Small-Body Database (۲۰۲۶)؛ مرزها: ناسا (هلیوپاز ~۱۲۰ AU، ابر اورت ۵٬۰۰۰ تا ۱۰۰٬۰۰۰ AU). اجرام میان‌ستاره‌ای نامقید (اوموآموا، بوریسوف) چون در بند گرانش خورشید نیستند وارد نشده‌اند.'
+      : '<strong>Scales, explicitly:</strong> ' + (orreryScale.dist === 'true'
+          ? 'distances are true linear ratios (Earth orbit = 9.4 units; Neptune 30x, Oort edge ~100,000x farther than Earth) - zoom out for the edge.'
+          : 'distances are compressed: display orbit radius = 9.4 x (a in AU)<sup>0.35</sup> so the whole system to the Oort cloud fits one frame; true distance ratios are not preserved in this mode.')
+        + ' Sun + 8 planets always share one true linear size scale. '
+        + (orreryScale.size === 'true'
+          ? 'Small bodies are true-size too (most sub-pixel, found by label).'
+          : 'Small bodies are enlarged to a minimum marker; each body panel states its exact factor.')
+        + ' Orbital speeds always follow true Kepler III ratios (n = a<sup>-1.5</sup>). Moons: true period ratios, exaggerated marker distance/size. Belt/Oort populations are schematic distributions, each particle on its own Keplerian orbit. Small-body elements: NASA JPL Small-Body Database (2026); boundaries: NASA (heliopause ~120 AU, Oort cloud 5,000-100,000 AU). Unbound interstellar visitors (Oumuamua, Borisov) are excluded - not gravitationally bound to the Sun.';
+  }
+  document.getElementById('orrery-body-select').addEventListener('change', (e) => {
+    orreryState.selectedId = e.target.value;
+    buildOrreryPills();
+    updateObsHud();
+    playChime(659.25);
+  });
+  document.getElementById('scale-dist').addEventListener('click', () => {
+    orreryScale.dist = orreryScale.dist === 'true' ? 'compressed' : 'true';
+    camState.targetDist = defaultOrreryDist();
+    if (applyOrreryScale) applyOrreryScale();
+    updateScaleNote();
+    updateObsHud();
+  });
+  document.getElementById('scale-size').addEventListener('click', () => {
+    orreryScale.size = orreryScale.size === 'true' ? 'locator' : 'true';
+    if (applyOrreryScale) applyOrreryScale();
+    updateScaleNote();
+    updateObsHud();
+  });
+  [['layer-small', 'small'], ['layer-pop', 'pop'], ['layer-bounds', 'bounds']].forEach(([id, key]) => {
+    document.getElementById(id).addEventListener('click', (e) => {
+      orreryScale[key] = !orreryScale[key];
+      e.currentTarget.classList.toggle('toggle-on', orreryScale[key]);
+      if (applyOrreryLayers) applyOrreryLayers();
+    });
+  });
+  updateScaleNote();
   document.getElementById('lc-release').addEventListener('click', (e) => {
     lcState.released = true;
     lcState.elapsedSec = 0;
@@ -2934,7 +3146,7 @@
       document.getElementById('ctrl-lightcone').classList.toggle('hidden', state.scene !== 'lightcone');
 
       if (state.scene === 'sun') { camState.targetDist = 11.5; camState.targetPitch = 0.28; }
-      else if (state.scene === 'orrery') { camState.targetDist = 48; camState.targetPitch = 0.60; } // whole system to Neptune fits
+      else if (state.scene === 'orrery') { camState.targetDist = defaultOrreryDist(); camState.targetPitch = 0.60; } // whole system to the scattered disc fits
       else { camState.targetDist = 26; camState.targetPitch = 0.62; }
 
       if (threeReady && switchThreeScene) switchThreeScene(state.scene);
@@ -2966,20 +3178,20 @@
   vp.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      camState.targetDist = Math.max(7, Math.min(54, camState.targetDist + e.deltaY * 0.025));
+      camState.targetDist = Math.max(1.2, Math.min(maxCamDist(), camState.targetDist * (1 + e.deltaY * 0.0012)));
     }
   }, { passive: false });
 
   document.getElementById('zoom-in').addEventListener('click', () => {
-    camState.targetDist = Math.max(7, camState.targetDist * 0.82);
+    camState.targetDist = Math.max(1.2, camState.targetDist * 0.78);
   });
   document.getElementById('zoom-out').addEventListener('click', () => {
-    camState.targetDist = Math.min(54, camState.targetDist * 1.22);
+    camState.targetDist = Math.min(maxCamDist(), camState.targetDist * 1.28);
   });
   document.getElementById('zoom-reset').addEventListener('click', () => {
     camState.targetYaw = 0.55;
     camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.60 : 0.62;
-    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? 48 : 26;
+    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? defaultOrreryDist() : 26;
   });
 
   /* -------------------------------------------------------------
@@ -3008,7 +3220,7 @@
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(44, w / h, 0.05, 3000000); // far plane reaches the true-scale Oort edge
 
     // Subtle Starfield backdrop
     const starCount = 1600;
@@ -3312,41 +3524,97 @@
     orreryGlow.scale.setScalar(11.5);
     orreryGroup.add(orreryGlow);
 
-    // Main asteroid belt: real belt spans ~2.2-3.2 AU; every particle is a
-    // Keplerian orbit (own a, e, inclination, node) advancing at n = a^-1.5.
-    const abCount = 1500;
-    const abPos = new Float32Array(abCount * 3);
-    const abCol = new Float32Array(abCount * 3);
-    const abData = [];
-    const abTint = new THREE.Color();
-    for (let i = 0; i < abCount; i++) {
-      const aAU = 2.2 + Math.pow(Math.random(), 0.8) * 1.0;      // 2.2-3.2 AU
-      abData.push({
-        aAU, a: 9.4 * Math.pow(aAU, 0.35),                        // same display scale
-        e: Math.random() * 0.16, incl: (Math.random() - 0.5) * 14,
-        meanLong: Math.random() * 360, longPeri: Math.random() * 360,
-        longNode: Math.random() * 360, M: Math.random() * Math.PI * 2
-      });
-      abTint.setHSL(0.09 + Math.random() * 0.04, 0.18 + Math.random() * 0.2, 0.42 + Math.random() * 0.3);
-      abCol[i*3] = abTint.r; abCol[i*3+1] = abTint.g; abCol[i*3+2] = abTint.b;
-    }
-    const abGeo = new THREE.BufferGeometry();
-    abGeo.setAttribute('position', new THREE.BufferAttribute(abPos, 3));
-    abGeo.setAttribute('color', new THREE.BufferAttribute(abCol, 3));
-    const asteroidBelt = new THREE.Points(abGeo, new THREE.PointsMaterial({
-      size: 0.10, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
-    asteroidBelt.frustumCulled = false;
-    orreryGroup.add(asteroidBelt);
-    function updateAsteroidBelt(advanceDelta) {
-      for (let i = 0; i < abCount; i++) {
-        const d = abData[i];
-        if (advanceDelta) d.M += advanceDelta * Math.pow(d.aAU, -1.5);
-        const pt = keplerPoint(d, solveKeplerE(d.M, d.e));
-        abPos[i*3] = pt.x; abPos[i*3+1] = pt.y; abPos[i*3+2] = pt.z;
+    // ---- Populations: every particle flies its own Keplerian orbit ----
+    // Distributions are schematic (seeded, stable between visits) but each
+    // particle's motion is the same solved Kepler I/II/III as the named
+    // bodies: own a, e, inclination, node, perihelion; n = a^-1.5.
+    // Ranges: main belt 2.2-3.2 AU; Jupiter Trojans clustered at L4/L5
+    // (Jupiter mean longitude +/- 60 deg); Hildas near 4.0 AU; centaurs
+    // 8-30 AU; classical Kuiper belt 42-47.5 AU (NASA: belt 30-55 AU);
+    // plutinos at the 3:2 resonance ~39.4 AU; scattered disc a 50-150 AU.
+    let _seed = 20261230;
+    const rng = () => { _seed |= 0; _seed = _seed + 0x6D2B79F5 | 0; let t = Math.imul(_seed ^ _seed >>> 15, 1 | _seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const gauss = () => (rng() + rng() + rng() - 1.5) / 1.5;
+    const populations = [];
+    function makePopulation(count, gen, size, opacity, hueBase) {
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const data = [];
+      const tint = new THREE.Color();
+      for (let i = 0; i < count; i++) {
+        const d = gen(i);
+        d.rAU = d.aAU;
+        data.push(d);
+        tint.setHSL(hueBase + rng() * 0.05, 0.16 + rng() * 0.22, 0.40 + rng() * 0.32);
+        col[i*3] = tint.r; col[i*3+1] = tint.g; col[i*3+2] = tint.b;
       }
-      abGeo.attributes.position.needsUpdate = true;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const points = new THREE.Points(geo, new THREE.PointsMaterial({
+        size, vertexColors: true, transparent: true, opacity, depthWrite: false }));
+      points.frustumCulled = false;
+      orreryGroup.add(points);
+      const pop = { data, pos, geo, points };
+      populations.push(pop);
+      return pop;
     }
-    updateAsteroidBelt(0);
+    const anyAngles = (d) => { d.meanLong = rng() * 360; d.longPeri = rng() * 360; d.longNode = rng() * 360; d.M = rng() * Math.PI * 2; return d; };
+    makePopulation(1500, () => anyAngles({ aAU: 2.2 + Math.pow(rng(), 0.8) * 1.0, e: rng() * 0.16, incl: gauss() * 9 }), 0.10, 0.55, 0.09); // main belt
+    makePopulation(650, (i) => { const L = i % 2 === 0 ? 60 : -60; // Jupiter Trojans L4/L5
+      const ml = 34.396 + L + gauss() * 17;
+      return { aAU: 5.20 + gauss() * 0.16, e: rng() * 0.12, incl: gauss() * 16,
+               meanLong: ml, longPeri: rng() * 360, longNode: rng() * 360, M: (ml - rng() * 360) * DEG }; }, 0.10, 0.6, 0.07);
+    makePopulation(260, () => anyAngles({ aAU: 3.97 + gauss() * 0.07, e: 0.08 + rng() * 0.14, incl: gauss() * 7 }), 0.09, 0.5, 0.08); // Hildas 3:2
+    makePopulation(320, () => anyAngles({ aAU: 8 + Math.pow(rng(), 1.4) * 22, e: 0.1 + rng() * 0.45, incl: gauss() * 18 }), 0.10, 0.5, 0.55); // centaurs
+    makePopulation(1300, () => anyAngles({ aAU: 42 + rng() * 5.5, e: rng() * 0.12, incl: gauss() * 11 }), 0.11, 0.55, 0.58); // classical Kuiper
+    makePopulation(520, () => anyAngles({ aAU: 39.4 + gauss() * 0.35, e: 0.1 + rng() * 0.2, incl: gauss() * 14 }), 0.11, 0.55, 0.52); // plutinos
+    makePopulation(750, () => { const aAU = 50 * Math.pow(3, rng()); // scattered disc 50-150 AU
+      return anyAngles({ aAU, e: Math.min(0.72, Math.max(0.25, 1 - (33 + rng() * 14) / aAU)), incl: gauss() * 24 }); }, 0.11, 0.5, 0.62);
+    function updatePopulations(advanceDelta) {
+      populations.forEach(pop => {
+        const { data, pos, geo } = pop;
+        for (let i = 0; i < data.length; i++) {
+          const d = data[i];
+          if (advanceDelta) d.M += advanceDelta * Math.pow(d.aAU, -1.5); // Kepler III
+          const pt = keplerPoint(d, solveKeplerE(d.M, d.e));
+          pos[i*3] = pt.x; pos[i*3+1] = pt.y; pos[i*3+2] = pt.z;
+        }
+        geo.attributes.position.needsUpdate = true;
+      });
+    }
+    updatePopulations(0);
+
+    // ---- Oort cloud: spherical shell, NASA range 5,000-100,000 AU ----
+    // Inner Hills cloud is flattened toward the ecliptic; outer cloud is
+    // near-isotropic. No Oort object has been observed in place: this is the
+    // inferred reservoir that feeds long-period comets, drawn as such.
+    const oortCount = 1900;
+    const oortPos = new Float32Array(oortCount * 3);
+    const oortData = [];
+    for (let i = 0; i < oortCount; i++) {
+      const rAU = 2000 * Math.pow(50, Math.pow(rng(), 1.6)); // 2,000-100,000 AU, denser inside
+      const th = rng() * Math.PI * 2;
+      const ph = Math.acos(2 * rng() - 1);
+      let dir = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
+      if (rAU < 20000) { dir[1] *= 0.42; const l = Math.hypot(...dir); dir = dir.map(v => v / l); }
+      oortData.push({ rAU, dir });
+    }
+    const oortGeo = new THREE.BufferGeometry();
+    oortGeo.setAttribute('position', new THREE.BufferAttribute(oortPos, 3));
+    const oortCloud = new THREE.Points(oortGeo, new THREE.PointsMaterial({
+      color: 0xBCD4E8, size: 0.16, transparent: true, opacity: 0.5, depthWrite: false }));
+    oortCloud.frustumCulled = false;
+    orreryGroup.add(oortCloud);
+    function updateOortCloud() {
+      for (let i = 0; i < oortCount; i++) {
+        const d = oortData[i];
+        const R = displayA(d.rAU);
+        oortPos[i*3] = d.dir[0] * R; oortPos[i*3+1] = d.dir[1] * R; oortPos[i*3+2] = d.dir[2] * R;
+      }
+      oortGeo.attributes.position.needsUpdate = true;
+    }
+    updateOortCloud();
 
     // Procedural planet surfaces. Kinds: 0 rocky, 1 Earth-like, 2 banded giant,
     // 3 ice giant. Lighting is a true terminator: diffuse from the Sun at the
@@ -3465,6 +3733,38 @@
       return line;
     }
 
+    function shadeHex(hex, f) {
+      const c = new THREE.Color(hex);
+      c.multiplyScalar(f);
+      return '#' + c.getHexString();
+    }
+    const ICY_IDS = ['pluto','eris','haumea','makemake','gonggong','quaoar','orcus','salacia','varda','ixion','varuna','albion','arrokoth','sedna','vp113','leleakuhonua','farfarout','farout','deedee','chiron','chariklo','pholus','nessus'];
+    function artFor(b) {
+      if (PLANET_ART[b.id]) return PLANET_ART[b.id];
+      return { kind: ICY_IDS.includes(b.id) ? 3 : 0, a: shadeHex(b.color, 0.62), b: b.color,
+               atmo: null, spin: 0.35 + ((b.id.length * 37) % 10) / 14 };
+    }
+    // Irregular rock geometry: deterministic radial displacement of a sphere,
+    // so asteroids/comet nuclei are lumpy, not billiard balls.
+    function irregularGeometry(radius, seedNum) {
+      const geo = new THREE.SphereGeometry(radius, 30, 22);
+      const posA = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < posA.count; i++) {
+        v.fromBufferAttribute(posA, i);
+        const d = v.clone().normalize();
+        const n = Math.sin(d.x * 5.1 + seedNum) * Math.cos(d.y * 4.3 + seedNum * 1.7)
+                + 0.6 * Math.sin(d.z * 7.7 + seedNum * 2.3) + 0.4 * Math.cos((d.x + d.y) * 9.1 + seedNum);
+        v.multiplyScalar(1 + n * 0.13);
+        posA.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+    const TRAIL_IDS = new Set([...DWARF_IDS, ...CANDIDATE_IDS, ...COMET_IDS, 'sedna','leleakuhonua','chariklo','chiron']);
+    const orreryOrbitLines = [];
+    const cometTails = {};
+    const moonMeshes = [];
     const planetMeshes = {};
     const orreryTrails = {};
     let earthMoonMesh = null;
@@ -3488,17 +3788,27 @@
         }
         const orbitGeo = new THREE.BufferGeometry().setFromPoints(pts);
         orbitGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-        orreryGroup.add(new THREE.Line(orbitGeo, new THREE.LineBasicMaterial({
-          vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false })));
-        // Perihelion marker (E = 0, closest approach to the Sun focus)
-        const peri = keplerPoint(b, 0);
-        const periMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0),
-          new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.9 }));
-        periMark.position.set(peri.x, peri.y, peri.z);
-        orreryGroup.add(periMark);
-        const trail = makeTrail(b.color, 72);
-        orreryGroup.add(trail);
-        orreryTrails[b.id] = trail;
+        const orbitOpacity = !b.small ? 0.5 : (DWARF_IDS.includes(b.id) ? 0.42 : (COMET_IDS.includes(b.id) ? 0.34 : 0.20));
+        const orbitLine = new THREE.Line(orbitGeo, new THREE.LineBasicMaterial({
+          vertexColors: true, transparent: true, opacity: orbitOpacity, depthWrite: false }));
+        orbitLine.frustumCulled = false;
+        orreryGroup.add(orbitLine);
+        orreryOrbitLines.push({ line: orbitLine, body: b });
+        if (!b.small || DWARF_IDS.includes(b.id) || COMET_IDS.includes(b.id)) {
+          // Perihelion marker (E = 0, closest approach to the Sun focus)
+          const peri = keplerPoint(b, 0);
+          const periMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0),
+            new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.9 }));
+          periMark.position.set(peri.x, peri.y, peri.z);
+          periMark.userData.orbitBody = b;
+          orreryGroup.add(periMark);
+          orreryOrbitLines.push({ line: periMark, body: b, isPeri: true });
+        }
+        if (!b.small || TRAIL_IDS.has(b.id)) {
+          const trail = makeTrail(b.color, 72);
+          orreryGroup.add(trail);
+          orreryTrails[b.id] = trail;
+        }
       }
 
       if (b.id === 'jwst') {
@@ -3528,19 +3838,46 @@
         jwstHaloLine.material.opacity = 0.55;
         orreryGroup.add(jwstHaloLine);
       } else {
-        const art = PLANET_ART[b.id];
+        const art = artFor(b);
         const grp = new THREE.Group();
         grp.userData = { bodyId: b.id };
         const tiltGrp = new THREE.Group();
-        tiltGrp.rotation.z = parseFloat(b.tilt) * DEG;   // true axial tilt
+        const tiltDeg = parseFloat(b.tilt);
+        tiltGrp.rotation.z = (isNaN(tiltDeg) ? 0 : tiltDeg) * DEG;   // true axial tilt where known
         grp.add(tiltGrp);
         const seed = b.id === 'jupiter' ? 17.3 : idx * 3.7 + 1.3;
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 72, 54), planetMaterial(art, seed));
+        const isRock = b.small && !DWARF_IDS.includes(b.id) && !CANDIDATE_IDS.includes(b.id);
+        const bodyGeo = isRock ? irregularGeometry(b.radius, seed)
+                               : new THREE.SphereGeometry(b.radius, b.small ? 48 : 72, b.small ? 36 : 54);
+        const mesh = new THREE.Mesh(bodyGeo, planetMaterial(art, seed));
         mesh.userData = { bodyId: b.id };
+        // Haumea is a triaxial ellipsoid (fast spin); Arrokoth is bilobed.
+        const baseScale = b.id === 'haumea' ? new THREE.Vector3(1.42, 0.64, 1.05) : new THREE.Vector3(1, 1, 1);
+        mesh.scale.copy(baseScale).multiplyScalar(displayRadiusFor(b) / b.radius);
         tiltGrp.add(mesh);
+        if (b.id === 'arrokoth') {
+          const lobe = new THREE.Mesh(irregularGeometry(b.radius * 0.72, seed + 4), planetMaterial(art, seed + 2));
+          lobe.position.x = b.radius * 1.15;
+          mesh.add(lobe);
+        }
+        if (['chariklo', 'haumea', 'quaoar'].includes(b.id)) {
+          // Real ring systems (Chariklo 2014, Haumea 2017, Quaoar 2023),
+          // drawn in body-local units so size-mode scaling carries them.
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0xD8CDB4, transparent: true,
+            opacity: b.id === 'chariklo' ? 0.75 : 0.5, side: THREE.DoubleSide, depthWrite: false });
+          const ring1 = new THREE.Mesh(new THREE.RingGeometry(b.radius * 2.05, b.radius * 2.35, 96), ringMat);
+          ring1.rotation.x = Math.PI / 2.25;
+          mesh.add(ring1);
+          if (b.id === 'chariklo') {
+            const ring2 = new THREE.Mesh(new THREE.RingGeometry(b.radius * 2.55, b.radius * 2.68, 96), ringMat.clone());
+            ring2.material.opacity = 0.45;
+            ring2.rotation.x = Math.PI / 2.25;
+            mesh.add(ring2);
+          }
+        }
         // Invisible click proxy (locator only): true-scale rocky planets are
         // a few pixels across, so picking needs a larger invisible target.
-        const hitProxy = new THREE.Mesh(new THREE.SphereGeometry(Math.max(b.radius, 0.55), 12, 8),
+        const hitProxy = new THREE.Mesh(new THREE.SphereGeometry(Math.max(displayRadiusFor(b), 0.55), 12, 8),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
         hitProxy.userData = { bodyId: b.id };
         grp.add(hitProxy);
@@ -3578,11 +3915,31 @@
           rings.rotation.x = Math.PI / 2;   // ring plane = equatorial plane of tilted group
           tiltGrp.add(rings);
         }
-        const label = makeLabel(b.nameEn.split(' ')[0].toUpperCase(), Math.max(3.4, b.radius * 3.2));
-        label.position.y = b.radius + 0.62;
+        const label = makeLabel((b.small ? b.nameEn : b.nameEn.split(' ')[0]).toUpperCase(), Math.max(3.0, displayRadiusFor(b) * 3.2));
+        label.position.y = displayRadiusFor(b) + 0.58;
+        label.visible = !b.small || MAJOR_LABEL_IDS.includes(b.id);
         grp.add(label);
+        if (COMET_IDS.includes(b.id)) {
+          // Coma + anti-sunward tail; length/brightness follow heliocentric
+          // distance in the tick (sublimation ~ 1/r^2), direction always
+          // away from the Sun - never along the velocity vector.
+          const tailGeo = new THREE.BufferGeometry();
+          tailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+          const tail = new THREE.Line(tailGeo, new THREE.LineBasicMaterial({
+            color: 0xBFE6F2, transparent: true, opacity: 0.8,
+            blending: THREE.AdditiveBlending, depthWrite: false }));
+          tail.frustumCulled = false;
+          grp.add(tail);
+          const coma = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(orreryGlowCanvas), color: 0x9FD4E8,
+            blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
+          coma.scale.setScalar(0.85);
+          grp.add(coma);
+          cometTails[b.id] = { tail, coma };
+        }
         orreryGroup.add(grp);
-        planetMeshes[b.id] = { mesh: grp, data: b, spinMesh: mesh, spin: art.spin };
+        planetMeshes[b.id] = { mesh: grp, data: b, spinMesh: mesh, spin: art.spin,
+                               label, baseScale, isSmall: !!b.small };
 
         if (b.id === 'earth') {
           // Moon: sidereal period 27.321661 d => 13.3687 laps per Earth year;
@@ -3609,6 +3966,133 @@
         side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     orrerySelRing.rotation.x = -Math.PI / 2;
     orreryGroup.add(orrerySelRing);
+    // ---- Major moons: true period ratios, exaggerated marker distance ----
+    // [parent, name, radiusKm, periodDays, distKm, color, retrograde]
+    const MOON_DATA = [
+      ['jupiter', 'Io', 1821.6, 1.769, 421700, '#E8D28A', 0],
+      ['jupiter', 'Europa', 1560.8, 3.551, 671000, '#D8CDB8', 0],
+      ['jupiter', 'Ganymede', 2634.1, 7.155, 1070400, '#B8A88E', 0],
+      ['jupiter', 'Callisto', 2410.3, 16.689, 1882700, '#8E8474', 0],
+      ['saturn', 'Enceladus', 252.1, 1.370, 237948, '#EAF2F5', 0],
+      ['saturn', 'Titan', 2574.7, 15.945, 1221870, '#E0A85E', 0],
+      ['neptune', 'Triton', 1353.4, 5.877, 354760, '#D8C9C0', 1],
+      ['pluto', 'Charon', 606, 6.387, 19591, '#C9BBA8', 0]
+    ];
+    MOON_DATA.forEach(([parentId, name, radiusKm, periodDays, distKm, color, retro], mi) => {
+      const parent = planetMeshes[parentId];
+      if (!parent) return;
+      const siblings = MOON_DATA.filter(m => m[0] === parentId);
+      const maxDist = Math.max(...siblings.map(m => m[4]));
+      const orbitR = (parentId === 'pluto' ? 0.5 : 1.55) * (0.38 + 0.62 * distKm / maxDist);
+      const pts = [];
+      for (let i = 0; i <= 72; i++) {
+        const t = i / 72 * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(t) * orbitR, 0, Math.sin(t) * orbitR));
+      }
+      parent.mesh.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0xC8CED4, transparent: true, opacity: 0.22, depthWrite: false })));
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(Math.max(realRadius(radiusKm), 0.038), 28, 20),
+        planetMaterial({ kind: 0, a: shadeHex(color, 0.6), b: color }, mi * 2.9 + 5));
+      moon.userData = { bodyId: parentId };
+      parent.mesh.add(moon);
+      moonMeshes.push({ mesh: moon, periodDays, orbitR, phase: mi * 1.7, retro: !!retro });
+    });
+
+    // ---- Boundaries of the Sun's domain (NASA figures) ----
+    // Termination shock ~94 AU (Voyager 1 crossing), heliopause ~122 AU
+    // (Voyager 1, 2012; Voyager 2 at 119 AU, 2018), Kuiper belt outer edge
+    // ~55 AU, Oort cloud 5,000-100,000 AU - the outer edge is also the
+    // practical Hill-sphere / gravitational-influence boundary.
+    const boundaryGroup = new THREE.Group();
+    const BOUNDARIES = [
+      { au: 55,     label: 'KUIPER EDGE ~55 AU',        color: 0x7FA8C9, opacity: 0.10 },
+      { au: 94,     label: 'TERMINATION SHOCK ~94 AU',  color: 0xE0A358, opacity: 0.08 },
+      { au: 122,    label: 'HELIOPAUSE ~122 AU',        color: 0xF0C76B, opacity: 0.10 },
+      { au: 5000,   label: 'OORT CLOUD INNER ~5,000 AU', color: 0x9FC4E8, opacity: 0.05 },
+      { au: 100000, label: 'OORT EDGE / HILL SPHERE ~100,000 AU', color: 0xBCD4E8, opacity: 0.07 }
+    ];
+    const boundaryMeshes = BOUNDARIES.map(bd => {
+      // Three great circles (ecliptic + two meridians): reads as a spherical
+      // boundary without a dense wireframe ball swallowing the scene.
+      const sphere = new THREE.Group();
+      const circlePts = [];
+      for (let i = 0; i <= 128; i++) {
+        const t = i / 128 * Math.PI * 2;
+        circlePts.push(new THREE.Vector3(Math.cos(t), 0, Math.sin(t)));
+      }
+      const circleGeo = new THREE.BufferGeometry().setFromPoints(circlePts);
+      [[0,0,0],[Math.PI/2,0,0],[0,0,Math.PI/2]].forEach(([rx,ry,rz]) => {
+        const loop = new THREE.Line(circleGeo, new THREE.LineBasicMaterial({
+          color: bd.color, transparent: true, opacity: bd.opacity * 3.2, depthWrite: false }));
+        loop.rotation.set(rx, ry, rz);
+        loop.frustumCulled = false;
+        sphere.add(loop);
+      });
+      boundaryGroup.add(sphere);
+      const label = makeLabel(bd.label, 6);
+      boundaryGroup.add(label);
+      return { ...bd, sphere, label };
+    });
+    orreryGroup.add(boundaryGroup);
+    function updateBoundaries() {
+      boundaryMeshes.forEach(bd => {
+        const R = displayA(bd.au);
+        bd.sphere.scale.setScalar(R);
+        bd.label.position.set(0, R * 1.02, 0);
+        const ls = Math.max(4.5, Math.min(90, R * 0.22));
+        bd.label.scale.set(ls, ls * 0.225, 1);
+      });
+    }
+    updateBoundaries();
+
+    // ---- Scale-mode / layer appliers (called from the control buttons) ----
+    applyOrreryScale = () => {
+      orreryOrbitLines.forEach(({ line, body, isPeri }) => {
+        if (isPeri) {
+          const peri = keplerPoint(body, 0);
+          line.position.set(peri.x, peri.y, peri.z);
+          return;
+        }
+        const posA = line.geometry.attributes.position;
+        const seg = posA.count - 1;
+        for (let i = 0; i <= seg; i++) {
+          const pt = keplerPoint(body, i / seg * Math.PI * 2);
+          posA.setXYZ(i, pt.x, pt.y, pt.z);
+        }
+        posA.needsUpdate = true;
+      });
+      Object.values(planetMeshes).forEach(entry => {
+        if (entry.spinMesh && entry.baseScale) {
+          entry.spinMesh.scale.copy(entry.baseScale)
+            .multiplyScalar(displayRadiusFor(entry.data) / entry.data.radius);
+        }
+        if (entry.label) {
+          entry.label.position.y = displayRadiusFor(entry.data) + 0.58;
+          const ls = Math.max(3.0, displayRadiusFor(entry.data) * 3.2);
+          entry.label.scale.set(ls, ls * 0.225, 1);
+        }
+      });
+      updatePopulations(0);
+      updateOortCloud();
+      updateBoundaries();
+    };
+    applyOrreryLayers = () => {
+      Object.values(planetMeshes).forEach(entry => {
+        if (entry.isSmall) entry.mesh.visible = orreryScale.small;
+      });
+      orreryOrbitLines.forEach(({ line, body }) => {
+        if (body.small) line.visible = orreryScale.small;
+      });
+      Object.entries(orreryTrails).forEach(([id, trail]) => {
+        const b = SOLAR_BODIES.find(x => x.id === id);
+        if (b && b.small) trail.visible = orreryScale.small;
+      });
+      populations.forEach(pop => { pop.points.visible = orreryScale.pop; });
+      oortCloud.visible = orreryScale.pop;
+      boundaryGroup.visible = orreryScale.bounds;
+    };
     orreryGroup.visible = false;
     scene.add(orreryGroup);
 
@@ -3820,7 +4304,7 @@
       lcGroup.visible = name === 'lightcone';
     };
     switchThreeScene(state.scene);
-    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? 48 : 26;
+    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? defaultOrreryDist() : 26;
     camState.dist = camState.targetDist;
     camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.60 : 0.62;
 
@@ -3849,6 +4333,9 @@
         Math.cos(camState.pitch) * Math.cos(camState.yaw) * camState.dist
       );
       camera.lookAt(0, 0, 0);
+      camera.near = Math.max(0.05, camState.dist / 4000);
+      camera.updateProjectionMatrix();
+      stars.scale.setScalar(Math.max(1, camState.dist / 46));
       stars.rotation.y += dt * 0.008;
 
       // Update Sun Shader + photons
@@ -3875,7 +4362,7 @@
         orreryState.angle += advanceDelta;
         orrerySun.rotation.y += dt * 0.03;
         orreryGlow.scale.setScalar(11.5 + Math.sin(orreryUniforms.uTime.value * 1.6) * 0.35);
-        if (advanceDelta) updateAsteroidBelt(advanceDelta);
+        if (advanceDelta && orreryScale.pop) updatePopulations(advanceDelta);
         let earthPos = null;
         Object.entries(planetMeshes).forEach(([id, entry]) => {
           if (id === 'jwst') return;
@@ -3935,12 +4422,40 @@
             jwstHaloLine.geometry.attributes.position.needsUpdate = true;
           }
         }
+        // Major moons at true period ratios (marker distance exaggerated)
+        moonMeshes.forEach(m => {
+          const ma = orreryState.angle * 365.256 / m.periodDays * (m.retro ? -1 : 1) + m.phase;
+          m.mesh.position.set(Math.cos(ma) * m.orbitR, Math.sin(ma) * m.orbitR * 0.18, Math.sin(ma) * m.orbitR);
+        });
+        // Comet tails: anti-sunward, length/brightness ~ 1/r^2 sublimation
+        Object.entries(cometTails).forEach(([id, ct]) => {
+          const entry = planetMeshes[id];
+          if (!entry) return;
+          const pos = entry.mesh.position;
+          const rAU = Math.max(0.05, keplerState(entry.data, orreryState.angle).rAU);
+          const len = Math.min(3.2, Math.max(0.12, 1.9 / rAU));
+          const dir = pos.clone().normalize();
+          const arr = ct.tail.geometry.attributes.position.array;
+          arr[0] = 0; arr[1] = 0; arr[2] = 0;
+          arr[3] = dir.x * len; arr[4] = dir.y * len; arr[5] = dir.z * len;
+          ct.tail.geometry.attributes.position.needsUpdate = true;
+          ct.tail.material.opacity = Math.min(0.9, Math.max(0.08, 1.4 / (rAU * rAU)));
+          ct.coma.scale.setScalar(Math.min(1.6, Math.max(0.3, 1.1 / rAU)));
+          ct.coma.material.opacity = Math.min(0.7, Math.max(0.1, 0.9 / (rAU * rAU)));
+        });
+        // Labels: major bodies always, any other body while selected
+        Object.values(planetMeshes).forEach(entry => {
+          if (entry.label && entry.isSmall) {
+            entry.label.visible = MAJOR_LABEL_IDS.includes(entry.data.id)
+              || orreryState.selectedId === entry.data.id;
+          }
+        });
         // Selection ring follows the chosen body
         const sel = planetMeshes[orreryState.selectedId];
         if (sel) {
           orrerySelRing.visible = true;
           orrerySelRing.position.copy(sel.mesh.position);
-          const base = Math.max(0.75, sel.data.radius * 2.1);
+          const base = Math.max(0.75, displayRadiusFor(sel.data) * 2.1);
           orrerySelRing.scale.setScalar(base * (1 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.07));
           orrerySelRing.material.opacity = 0.65 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.25;
         } else {
@@ -4112,7 +4627,7 @@
       } else {
         // 2D fallback: same Kepler solution, projected (x, z squashed, y lifted)
         if (orreryState.playing && state.scene === 'orrery') orreryState.angle += 0.006 * orreryState.speed;
-        const sc = Math.min(w, h) * 0.0135 * zoom;
+        const sc = Math.min(w, h) * 0.0135 * zoom * (orreryScale.dist === 'true' ? 0.10 : 1);
         const proj = (pt) => [cx + pt.x * sc, cy + pt.z * sc * 0.62 - pt.y * sc * 0.9];
         const sunPx = SOLAR_BODIES[0].radius * sc;   // same single size scale as 3D
         const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, sunPx * 1.5);
@@ -4122,6 +4637,7 @@
         let earthPt = null;
         SOLAR_BODIES.slice(1).forEach(b => {
           if (b.id === 'jwst') return;
+          if (b.small && !MAJOR_LABEL_IDS.includes(b.id) && orreryState.selectedId !== b.id) return;
           ctx.strokeStyle = 'rgba(255,255,255,0.16)';
           ctx.beginPath();
           for (let i = 0; i <= 128; i++) {
@@ -4133,7 +4649,7 @@
           if (b.id === 'earth') earthPt = st;
           const [px, py] = proj(st);
           ctx.fillStyle = b.color;
-          ctx.beginPath(); ctx.arc(px, py, b.radius * sc, 0, Math.PI * 2); ctx.fill();   // true size ratio vs Sun
+          ctx.beginPath(); ctx.arc(px, py, Math.max(1.2, displayRadiusFor(b) * sc), 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = 'rgba(242,237,228,0.8)';
           ctx.font = '10px "DM Mono", monospace';
           ctx.fillText(b.nameEn.split(' ')[0].toUpperCase(), px + 8, py - 6);

@@ -902,13 +902,6 @@
     pointer-events: none;
   }
 
-  .sun-layers { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.55rem; padding:.8rem 1rem 1rem; }
-  .sun-layer { border:1px solid rgba(255,190,110,.22); border-radius:12px; padding:.6rem .7rem; background:rgba(20,12,6,.55); }
-  .sun-layer b { display:block; color:#ffd9a0; font-size:.86rem; }
-  .sun-layer span { display:block; color:#e8dcc8; font-size:.78rem; line-height:1.7; }
-  .sun-layer i { display:block; height:6px; border-radius:99px; margin-bottom:.45rem; }
-  .sun-src { padding:0 1rem 1rem; font-size:.75rem; color:#cbbfa8; }
-  .sun-src a { color:#ffcf8f; }
   .obs-controls-bar {
     display: flex;
     align-items: center;
@@ -1772,16 +1765,6 @@
         </div>
       </div>
     </div>
-    <div class="sun-layers" aria-label="لایه‌های خورشید به مقیاس شعاعی">
-      <div class="sun-layer"><i style="background:#fff3d6"></i><b>هسته · ۰ تا ۰٫۲۵ شعاع</b><span>۱۵٫۷ تا ۷ میلیون K · همجوشی هیدروژن به هلیوم، چگالی تا ۱۵۰ گرم بر سانتی‌متر مکعب</span></div>
-      <div class="sun-layer"><i style="background:#ffc46b"></i><b>ناحیه تابشی · ۰٫۲۵ تا ۰٫۷۱</b><span>۷ تا ۲ میلیون K · انرژی با جذب و بازتابش پیاپی فوتون‌ها، در سفری ده‌ها تا صدها هزار ساله</span></div>
-      <div class="sun-layer"><i style="background:#ff8a3d"></i><b>تاکوکلاین · حدود ۰٫۷۱</b><span>لایه برشی نازک میان چرخش تقریباً یکپارچه درون و چرخش تفاضلی بیرون؛ خاستگاه احتمالی دینام مغناطیسی</span></div>
-      <div class="sun-layer"><i style="background:#ff6a1f"></i><b>ناحیه همرفتی · ۰٫۷۱ تا ۱</b><span>۲ میلیون تا ۵٬۷۷۸ K · پلاسمای داغ بالا می‌آید و پلاسمای سردتر فرو می‌رود؛ دانه‌های سطحی نشانه آن‌اند</span></div>
-      <div class="sun-layer"><i style="background:#ffd27a"></i><b>فتوسفر · سطح دیدنی</b><span>۵٬۷۷۸ K و فقط چند صد کیلومتر ضخامت؛ لکه‌ها سردتر و تیره‌ترند، نه سوراخ</span></div>
-      <div class="sun-layer"><i style="background:#ff4d3d"></i><b>کروموسفر و ناحیه گذار</b><span>از حدود ۴٬۰۰۰ تا ۲۵٬۰۰۰ K و سپس جهش تند تا حدود یک میلیون K</span></div>
-      <div class="sun-layer"><i style="background:#ffb37a"></i><b>تاج · جو بیرونی</b><span>۱ تا ۳ میلیون K، بسیار رقیق؛ با وجود دمای بالا گرمای کمی به جسم می‌رساند و باد خورشیدی از آن می‌وزد</span></div>
-    </div>
-    <p class="sun-src">مقیاس شعاعی لایه‌های درونی در شبیه‌ساز واقعی است؛ فتوسفر و کروموسفر برای دیده‌شدن ضخیم‌تر از مقیاس واقعی نمایش داده شده‌اند. منابع: <a href="https://solarscience.msfc.nasa.gov/interior.shtml" target="_blank" rel="noopener">NASA Marshall — درون خورشید</a> · <a href="https://soho.nascom.nasa.gov/classroom/sun101.html" target="_blank" rel="noopener">NASA SOHO — لایه‌های خورشید</a> · <a href="https://www.esa.int/media/anatomy-of-the-sun" target="_blank" rel="noopener">ESA — کالبدشناسی خورشید</a></p>
   </div>
 </section>
 
@@ -2788,12 +2771,12 @@
       eyebrow.textContent = 'SOLAR CUTAWAY SHADER · G2V';
       title.textContent = isFa ? 'خورشید زنده و برش‌خورده' : 'Cutaway Solar Reactor';
       desc.textContent = isFa
-        ? 'به مقیاس شعاعی: هسته تا ۰٫۲۵، تابشی تا ۰٫۷۱، تاکوکلاین، همرفتی تا فتوسفر ۵٬۷۷۸ K، کروموسفر و تاج ۱ تا ۳ میلیون K.'
-        : 'To radial scale: core to 0.25R, radiative to 0.71R, tachocline, convection to the 5,778 K photosphere, chromosphere and 1-3M K corona.';
+        ? 'لایه‌ها: هسته (۱۵.۷ میلیون K)، ناحیه تابشی، همرفتی و فتوسفر به همراه فوتون‌های در حال فرار.'
+        : 'Layers: Fusion Core (15.7M K), Radiative Zone, Convective Shell, Photosphere & escaping photons.';
       stats.innerHTML = `
         <div class="obs-stat"><span>${isFa ? 'برش نمایش' : 'Cutaway'}</span><strong>${Math.round(sunState.cutaway * 100)}%</strong></div>
         <div class="obs-stat"><span>${isFa ? 'دمای هسته' : 'Core Temp'}</span><strong>15.7M K</strong></div>
-        <div class="obs-stat"><span>${isFa ? 'فتوسفر / تاج' : 'Photosphere / Corona'}</span><strong>5,778 K / 1-3M K</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'دمای سطح' : 'Surface'}</span><strong>5,778 K</strong></div>
         <div class="obs-stat"><span>${isFa ? 'نور تا زمین' : 'Light Time'}</span><strong>08m 19s</strong></div>
       `;
     } else if (state.scene === 'orrery') {

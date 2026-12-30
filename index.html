@@ -1492,7 +1492,17 @@
   .film-links { display:flex; flex-wrap:wrap; gap:.65rem; padding:1rem 1.25rem 0; }
   .film-links a { color:var(--ink); border:1px solid var(--line-strong); border-radius:999px; padding:.55rem .9rem; text-decoration:none; }
   .film-links a:hover { border-color:var(--accent); }
-  @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    *,*::before,*::after { animation:none !important; scroll-behavior:auto !important; transition:none !important; }
+    html { scroll-behavior:auto !important; }
+    .hero-media img { transform:none !important; }
+  }
+  img[loading="lazy"] { content-visibility:auto; }
+  .drawer-video-wrap.is-buffering::after {
+    content:""; position:absolute; inset:auto 1rem 3.4rem auto; width:1.1rem; height:1.1rem;
+    border-radius:50%; border:2px solid rgba(255,255,255,.25); border-top-color:var(--accent);
+    animation:cuePulse 1s linear infinite; pointer-events:none;
+  }
 
   /* Patch 64ab221: Inline HTML5 Video Player & Episode Card Discoverability */
   .drawer-video-wrap {
@@ -1505,6 +1515,7 @@
   }
   .drawer-video-wrap video {
     width: 100%;
+    aspect-ratio: 16 / 9;
     max-height: 360px;
     background: #050609;
     display: block;
@@ -1631,7 +1642,7 @@
 <!-- Living Full-Bleed Cinematic Hero -->
 <section class="hero" id="top" data-accent="#E0A358" data-rgb="224, 163, 88" data-scale="1.0 AU">
   <div class="hero-media" id="hero-media">
-    <img src="./images/s01e02_sun_corona.jpg" fetchpriority="high" decoding="async" alt="Solar corona horizon" />
+    <img src="./images/s01e02_sun_corona.jpg" width="1344" height="756" fetchpriority="high" decoding="async" alt="Solar corona horizon" />
   </div>
   <div class="hero-scrim" aria-hidden="true"></div>
 
@@ -1836,7 +1847,7 @@
   </div>
 
   <div class="drawer-cinema" id="drawer-cinema">
-    <img id="drawer-img" src="" alt="" />
+    <img id="drawer-img" src="" alt="" loading="lazy" decoding="async" />
     <span class="cinema-slot-tag" id="drawer-film-slot"></span>
   </div>
   <div class="film-links" id="drawer-film-links" aria-label="Episode films"></div>
@@ -1868,6 +1879,7 @@
 <script>
 (() => {
   'use strict';
+  const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* -------------------------------------------------------------
      1. Embedded High-Craft Season 1 Monograph Data (8 Unique Plates)
@@ -2524,7 +2536,7 @@
 
       cinemaEl.innerHTML = `
         <div class="drawer-video-wrap">
-          <video id="drawer-video" controls playsinline preload="metadata" poster="./images/s01e02_sun_corona.jpg">
+          <video id="drawer-video" controls playsinline preload="metadata" poster="./images/s01e02_sun_corona.jpg" aria-label="${isFa ? 'پخش فیلم قسمت' : 'Episode film player'}">
             <source src="${f0.url}" type="video/mp4" />
             ${isFa ? 'مرورگر شما از پخش مستقیم ویدیو پشتیبانی نمی‌کند.' : 'Your browser does not support inline video playback.'}
           </video>
@@ -2539,6 +2551,36 @@
 
       const vid = document.getElementById('drawer-video');
       const note = document.getElementById('drawer-video-note');
+      const wrap = cinemaEl.querySelector('.drawer-video-wrap');
+      const speedBtn = document.createElement('button');
+      speedBtn.type = 'button';
+      speedBtn.className = 'v-pill';
+      speedBtn.textContent = '1×';
+      speedBtn.setAttribute('aria-label', isFa ? 'سرعت پخش' : 'Playback speed');
+      speedBtn.addEventListener('click', () => {
+        const rates = [1, 1.25, 1.5, 2, 0.75];
+        const next = rates[(rates.indexOf(vid.playbackRate) + 1) % rates.length];
+        vid.playbackRate = next;
+        speedBtn.textContent = next + '×';
+      });
+      cinemaEl.querySelector('.drawer-video-toolbar .v-btns').appendChild(speedBtn);
+      const resumeKey = () => 'cosmos-film-pos:' + (vid.currentSrc || f0.url);
+      vid.addEventListener('loadedmetadata', () => {
+        try {
+          const saved = Number(localStorage.getItem(resumeKey()));
+          if (saved > 5 && vid.duration && saved < vid.duration - 10) vid.currentTime = saved;
+        } catch (_) {}
+      });
+      let lastSave = 0;
+      vid.addEventListener('timeupdate', () => {
+        const nowMs = Date.now();
+        if (nowMs - lastSave < 5000 || !vid.currentTime) return;
+        lastSave = nowMs;
+        try { localStorage.setItem(resumeKey(), String(Math.floor(vid.currentTime))); } catch (_) {}
+      });
+      vid.addEventListener('ended', () => { try { localStorage.removeItem(resumeKey()); } catch (_) {} });
+      vid.addEventListener('waiting', () => wrap.classList.add('is-buffering'));
+      ['canplay', 'playing', 'pause'].forEach(ev => vid.addEventListener(ev, () => wrap.classList.remove('is-buffering')));
       vid.addEventListener('error', () => {
         note.textContent = isFa
           ? 'پخش درون‌مرورگر متوقف شد (محدودیت مرورگر روی هدر octet-stream گیت‌هاب). لطفاً از دکمه «دانلود مستقیم» بالا استفاده کنید.'
@@ -2558,7 +2600,7 @@
       });
     } else {
       cinemaEl.innerHTML = `
-        <img id="drawer-img" src="${ep.img}" alt="${ep.titleEn}" />
+        <img id="drawer-img" src="${ep.img}" alt="${ep.titleEn}" loading="lazy" decoding="async" />
         <span class="cinema-slot-tag" id="drawer-film-slot"></span>
         <div class="film-links" id="drawer-film-links" aria-label="Episode films"></div>`;
       document.getElementById('drawer-film-slot').textContent = (isFa && ep.filmStatusFa)
@@ -3140,7 +3182,7 @@
 
     let lastT = performance.now();
     function tick(now) {
-      const dt = Math.min(0.05, (now - lastT) / 1000);
+      const dt = REDUCED_MOTION ? 0 : Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
 
       // Damped orbit camera

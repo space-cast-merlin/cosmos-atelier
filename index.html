@@ -2714,21 +2714,26 @@
   // Keplerian elements: NASA JPL Approximate Positions of the Planets, Table 1
   // (mean ecliptic/equinox J2000, valid 1800-2050). rAU = semi-major axis a [AU],
   // e = eccentricity, incl/meanLong/longPeri/longNode in degrees, period = a^1.5 yr
-  // (Kepler III, two-body). Display scales are explicit power-law compressions so
-  // the whole system fits one viewport: display a = 9.4*a_AU^0.35,
-  // display radius = 0.62*(R/R_earth)^0.42. Ratios, periods and eccentricities
-  // themselves are NOT compressed.
+  // (Kepler III, two-body). Orbit distances use an explicit power-law
+  // compression so the whole system fits one viewport: display a = 9.4*a_AU^0.35.
+  // Body sizes are NOT compressed: the Sun and all eight planets share ONE
+  // linear scale, display radius = real radius [km] * 4.6 / 695700 km
+  // (IAU nominal solar radius; planet mean radii from NASA planetary fact
+  // sheets), so every Sun/planet and planet/planet size ratio is the real one.
+  // Labels, selection rings and click proxies are locators only, not bodies.
+  const SUN_DISPLAY_RADIUS = 4.6;
+  const realRadius = (km) => km * SUN_DISPLAY_RADIUS / 695700;
   const SOLAR_BODIES = [
-    { id: 'sun',     nameFa: 'خورشید (G2V)',       nameEn: 'Sun (G2V)',        rAU: 0.0,   a: 0.0,  e: 0.0,    speed: 0.0,   radius: 2.35, color: '#E0A358', tilt: '7.25°',  light: '00:00',  descFa: 'راکتور همجوشی هیدروژن در مرکز منظومه با ۹۹.۸۶٪ از کل جرم.', descEn: 'Central fusion reactor holding 99.86% of total Solar System mass.' },
-    { id: 'mercury', nameFa: 'عطارد',              nameEn: 'Mercury',          rAU: 0.38709927, a: 6.74,  e: 0.20563593, period: 0.2408, radius: 0.41, color: '#B7A99A', tilt: '0.03°',  light: '03:13',  incl: 7.00497902, meanLong: 252.2503235, longPeri: 77.45779628, longNode: 48.33076593, descFa: 'نزدیک‌ترین سیاره با خروج از مرکز مداری بالا و هسته آهنی بزرگ.', descEn: 'Innermost world with pronounced eccentricity and an oversized iron core.' },
-    { id: 'venus',   nameFa: 'زهره',               nameEn: 'Venus',            rAU: 0.72333566, a: 8.39,  e: 0.00677672, period: 0.6152, radius: 0.61, color: '#D8C39E', tilt: '177.4°', light: '06:01',  incl: 3.39467605, meanLong: 181.9790995, longPeri: 131.60246718, longNode: 76.67984255, descFa: 'چرخش معکوس در زیر جوّ غلیظ دی‌اکسید کربن با اثر گلخانه‌ای مهارنشدنی.', descEn: 'Retrograde spin beneath a runaway CO₂ blanket at 92 bar surface pressure.' },
-    { id: 'earth',   nameFa: 'زمین + ماه',         nameEn: 'Earth + Moon',     rAU: 1.00000261, a: 9.40,  e: 0.01671123, period: 1.0, radius: 0.62, color: '#5E9AC7', tilt: '23.44°', light: '08:19',  incl: -1.531e-05, meanLong: 100.46457166, longPeri: 102.93768193, longNode: 0.0, descFa: 'تنها زیستگاه شناخته‌شده با سپر مغناطیسی پایدار و هاله فرسنل آبی.', descEn: 'Ocean refuge shielded by a dipole magnetosphere and blue Fresnel limb.' },
+    { id: 'sun',     nameFa: 'خورشید (G2V)',       nameEn: 'Sun (G2V)',        rAU: 0.0,   a: 0.0,  e: 0.0,    speed: 0.0,   radius: realRadius(695700), color: '#E0A358', tilt: '7.25°',  light: '00:00',  descFa: 'راکتور همجوشی هیدروژن در مرکز منظومه با ۹۹.۸۶٪ از کل جرم.', descEn: 'Central fusion reactor holding 99.86% of total Solar System mass.' },
+    { id: 'mercury', nameFa: 'عطارد',              nameEn: 'Mercury',          rAU: 0.38709927, a: 6.74,  e: 0.20563593, period: 0.2408, radius: realRadius(2439.7), color: '#B7A99A', tilt: '0.03°',  light: '03:13',  incl: 7.00497902, meanLong: 252.2503235, longPeri: 77.45779628, longNode: 48.33076593, descFa: 'نزدیک‌ترین سیاره با خروج از مرکز مداری بالا و هسته آهنی بزرگ.', descEn: 'Innermost world with pronounced eccentricity and an oversized iron core.' },
+    { id: 'venus',   nameFa: 'زهره',               nameEn: 'Venus',            rAU: 0.72333566, a: 8.39,  e: 0.00677672, period: 0.6152, radius: realRadius(6051.8), color: '#D8C39E', tilt: '177.4°', light: '06:01',  incl: 3.39467605, meanLong: 181.9790995, longPeri: 131.60246718, longNode: 76.67984255, descFa: 'چرخش معکوس در زیر جوّ غلیظ دی‌اکسید کربن با اثر گلخانه‌ای مهارنشدنی.', descEn: 'Retrograde spin beneath a runaway CO₂ blanket at 92 bar surface pressure.' },
+    { id: 'earth',   nameFa: 'زمین + ماه',         nameEn: 'Earth + Moon',     rAU: 1.00000261, a: 9.40,  e: 0.01671123, period: 1.0, radius: realRadius(6371), color: '#5E9AC7', tilt: '23.44°', light: '08:19',  incl: -1.531e-05, meanLong: 100.46457166, longPeri: 102.93768193, longNode: 0.0, descFa: 'تنها زیستگاه شناخته‌شده با سپر مغناطیسی پایدار و هاله فرسنل آبی.', descEn: 'Ocean refuge shielded by a dipole magnetosphere and blue Fresnel limb.' },
     { id: 'jwst',    nameFa: 'تلسکوپ JWST @ L2',   nameEn: 'JWST @ L2',        rAU: 1.0100782, a: 9.43,e: 0.01671123, period: 1.0, radius: 0.22, color: '#F0C76B', tilt: 'Sunshield', light: '08:24', incl: 0.0, meanLong: 100.46457166, longPeri: 102.93768193, longNode: 0.0, descFa: 'دقیقاً بین مدار زمین و مریخ (نقطه لاگرانژی L2 در فاصله ۱.۵ میلیون کیلومتری).', descEn: 'Anchored strictly between Earth and Mars orbits at anti-sunward L2 (1.5M km).' },
-    { id: 'mars',    nameFa: 'مریخ',               nameEn: 'Mars',             rAU: 1.52371034, a: 10.89, e: 0.0933941, period: 1.8808, radius: 0.48, color: '#C47B5B', tilt: '25.19°', light: '12:40',  incl: 1.84969142, meanLong: -4.55343205, longPeri: -23.94362959, longNode: 49.55953891, descFa: 'سیاره سرخ با دره‌های چهارهزار کیلومتری و خروج از مرکز محسوس.', descEn: 'Red world of ancient river deltas and a distinctly eccentric orbit.' },
-    { id: 'jupiter', nameFa: 'مشتری',              nameEn: 'Jupiter',          rAU: 5.202887, a: 16.74, e: 0.04838624, period: 11.8677, radius: 1.71, color: '#D1B38D', tilt: '3.13°',  light: '43:16',  incl: 1.30439695, meanLong: 34.39644051, longPeri: 14.72847983, longNode: 100.47390909, descFa: 'بزرگ‌ترین سیاره منظومه با جرم بیش از دو برابر تمامی سیارات دیگر.', descEn: 'Giant shepherd holding more than twice the mass of all other planets combined.' },
-    { id: 'saturn',  nameFa: 'زحل و حلقه‌ها',       nameEn: 'Saturn & Rings',   rAU: 9.53667594, a: 20.70, e: 0.05386179, period: 29.4507, radius: 1.59, color: '#C8B899', tilt: '26.73°', light: '79:19',  incl: 2.48599187, meanLong: 49.95424423, longPeri: 92.59887831, longNode: 113.66242448, descFa: 'سیستم حلقه‌های یخی چندلایه با شکاف کاسینی و سایه واقعی روی حلقه‌ها.', descEn: 'Multi-band icy ring architecture sculpted by Mimas resonance and Cassini shadow.' },
-    { id: 'uranus',  nameFa: 'اورانوس',            nameEn: 'Uranus',           rAU: 19.18916464, a: 26.44, e: 0.04725744, period: 84.059, radius: 1.11, color: '#8CC4CF', tilt: '97.77°', light: '159:35', incl: 0.77263783, meanLong: 313.23810451, longPeri: 170.9542763, longNode: 74.01692503, descFa: 'غول یخی که تقریباً به‌صورت افقی در مدار خود می‌غلتد.', descEn: 'Ice giant rolling nearly sideways on its orbital plane.' },
-    { id: 'neptune', nameFa: 'نپتون',              nameEn: 'Neptune',          rAU: 30.06992276, a: 30.94, e: 0.00859048, period: 164.8916, radius: 1.10, color: '#6E95BA', tilt: '28.32°', light: '250:05', incl: 1.77004347, meanLong: -55.12002969, longPeri: 44.96476227, longNode: 131.78422574, descFa: 'دورترین سیاره اصلی با تندبادهای مافوق‌صوت ۲۱۰۰ کیلومتری.', descEn: 'Outer sapphire sentinel driven by supersonic 2,100 km/h methane winds.' }
+    { id: 'mars',    nameFa: 'مریخ',               nameEn: 'Mars',             rAU: 1.52371034, a: 10.89, e: 0.0933941, period: 1.8808, radius: realRadius(3389.5), color: '#C47B5B', tilt: '25.19°', light: '12:40',  incl: 1.84969142, meanLong: -4.55343205, longPeri: -23.94362959, longNode: 49.55953891, descFa: 'سیاره سرخ با دره‌های چهارهزار کیلومتری و خروج از مرکز محسوس.', descEn: 'Red world of ancient river deltas and a distinctly eccentric orbit.' },
+    { id: 'jupiter', nameFa: 'مشتری',              nameEn: 'Jupiter',          rAU: 5.202887, a: 16.74, e: 0.04838624, period: 11.8677, radius: realRadius(69911), color: '#D1B38D', tilt: '3.13°',  light: '43:16',  incl: 1.30439695, meanLong: 34.39644051, longPeri: 14.72847983, longNode: 100.47390909, descFa: 'بزرگ‌ترین سیاره منظومه با جرم بیش از دو برابر تمامی سیارات دیگر.', descEn: 'Giant shepherd holding more than twice the mass of all other planets combined.' },
+    { id: 'saturn',  nameFa: 'زحل و حلقه‌ها',       nameEn: 'Saturn & Rings',   rAU: 9.53667594, a: 20.70, e: 0.05386179, period: 29.4507, radius: realRadius(58232), color: '#C8B899', tilt: '26.73°', light: '79:19',  incl: 2.48599187, meanLong: 49.95424423, longPeri: 92.59887831, longNode: 113.66242448, descFa: 'سیستم حلقه‌های یخی چندلایه با شکاف کاسینی و سایه واقعی روی حلقه‌ها.', descEn: 'Multi-band icy ring architecture sculpted by Mimas resonance and Cassini shadow.' },
+    { id: 'uranus',  nameFa: 'اورانوس',            nameEn: 'Uranus',           rAU: 19.18916464, a: 26.44, e: 0.04725744, period: 84.059, radius: realRadius(25362), color: '#8CC4CF', tilt: '97.77°', light: '159:35', incl: 0.77263783, meanLong: 313.23810451, longPeri: 170.9542763, longNode: 74.01692503, descFa: 'غول یخی که تقریباً به‌صورت افقی در مدار خود می‌غلتد.', descEn: 'Ice giant rolling nearly sideways on its orbital plane.' },
+    { id: 'neptune', nameFa: 'نپتون',              nameEn: 'Neptune',          rAU: 30.06992276, a: 30.94, e: 0.00859048, period: 164.8916, radius: realRadius(24622), color: '#6E95BA', tilt: '28.32°', light: '250:05', incl: 1.77004347, meanLong: -55.12002969, longPeri: 44.96476227, longNode: 131.78422574, descFa: 'دورترین سیاره اصلی با تندبادهای مافوق‌صوت ۲۱۰۰ کیلومتری.', descEn: 'Outer sapphire sentinel driven by supersonic 2,100 km/h methane winds.' }
   ];
 
   // Vis-viva velocity in km/s: v = sqrt(GM(2/r - 1/a)), GM_sun based,
@@ -3266,7 +3271,7 @@
     const orreryUniforms = { uTime: { value: 0 } };
 
     // Granulated shader Sun (same family as the cutaway/relativity scenes)
-    const orrerySun = new THREE.Mesh(new THREE.SphereGeometry(2.05, 128, 96), new THREE.ShaderMaterial({
+    const orrerySun = new THREE.Mesh(new THREE.SphereGeometry(SOLAR_BODIES[0].radius, 128, 96), new THREE.ShaderMaterial({
       uniforms: orreryUniforms,
       vertexShader: `varying vec3 vN; varying vec3 vP; varying vec3 vView;
         void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position,1.0);
@@ -3304,7 +3309,7 @@
     const orreryGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: new THREE.CanvasTexture(orreryGlowCanvas), blending: THREE.AdditiveBlending,
       depthWrite: false, transparent: true }));
-    orreryGlow.scale.setScalar(9.5);
+    orreryGlow.scale.setScalar(11.5);
     orreryGroup.add(orreryGlow);
 
     // Main asteroid belt: real belt spans ~2.2-3.2 AU; every particle is a
@@ -3419,7 +3424,7 @@
       });
     }
     function atmosphereShell(radius, colorHex, strength) {
-      return new THREE.Mesh(new THREE.SphereGeometry(radius * 1.16, 64, 48), new THREE.ShaderMaterial({
+      return new THREE.Mesh(new THREE.SphereGeometry(radius * 1.04, 64, 48), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
         uniforms: { uColor: { value: new THREE.Color(colorHex) }, uStrength: { value: strength } },
         vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal);
@@ -3533,6 +3538,12 @@
         const mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 72, 54), planetMaterial(art, seed));
         mesh.userData = { bodyId: b.id };
         tiltGrp.add(mesh);
+        // Invisible click proxy (locator only): true-scale rocky planets are
+        // a few pixels across, so picking needs a larger invisible target.
+        const hitProxy = new THREE.Mesh(new THREE.SphereGeometry(Math.max(b.radius, 0.55), 12, 8),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+        hitProxy.userData = { bodyId: b.id };
+        grp.add(hitProxy);
         if (art.atmo) grp.add(atmosphereShell(b.radius, art.atmo, b.id === 'earth' ? 0.95 : 0.6));
         if (b.id === 'saturn' || b.id === 'uranus') {
           // Multi-band rings with a real Cassini-style gap, lit by ring radius
@@ -3585,7 +3596,7 @@
           earthMoonOrbit.add(new THREE.Line(
             new THREE.BufferGeometry().setFromPoints(mPts),
             new THREE.LineBasicMaterial({ color: 0xC8CED4, transparent: true, opacity: 0.35, depthWrite: false })));
-          earthMoonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 40, 30),
+          earthMoonMesh = new THREE.Mesh(new THREE.SphereGeometry(realRadius(1737.4), 40, 30),
             planetMaterial({ kind: 0, a: '#7d838a', b: '#d4d9de' }, 9.1));
           earthMoonOrbit.add(earthMoonMesh);
           orreryGroup.add(earthMoonOrbit);
@@ -3863,7 +3874,7 @@
         const advanceDelta = orreryState.playing ? dt * 0.35 * orreryState.speed : 0;
         orreryState.angle += advanceDelta;
         orrerySun.rotation.y += dt * 0.03;
-        orreryGlow.scale.setScalar(9.5 + Math.sin(orreryUniforms.uTime.value * 1.6) * 0.35);
+        orreryGlow.scale.setScalar(11.5 + Math.sin(orreryUniforms.uTime.value * 1.6) * 0.35);
         if (advanceDelta) updateAsteroidBelt(advanceDelta);
         let earthPos = null;
         Object.entries(planetMeshes).forEach(([id, entry]) => {
@@ -4103,10 +4114,11 @@
         if (orreryState.playing && state.scene === 'orrery') orreryState.angle += 0.006 * orreryState.speed;
         const sc = Math.min(w, h) * 0.0135 * zoom;
         const proj = (pt) => [cx + pt.x * sc, cy + pt.z * sc * 0.62 - pt.y * sc * 0.9];
-        const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 30);
+        const sunPx = SOLAR_BODIES[0].radius * sc;   // same single size scale as 3D
+        const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, sunPx * 1.5);
         sg.addColorStop(0, '#FFF6DA'); sg.addColorStop(0.45, '#F2B864'); sg.addColorStop(1, 'rgba(224,163,88,0)');
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, sunPx * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(cx, cy, sunPx, 0, Math.PI * 2); ctx.fill();
         let earthPt = null;
         SOLAR_BODIES.slice(1).forEach(b => {
           if (b.id === 'jwst') return;
@@ -4121,7 +4133,7 @@
           if (b.id === 'earth') earthPt = st;
           const [px, py] = proj(st);
           ctx.fillStyle = b.color;
-          ctx.beginPath(); ctx.arc(px, py, Math.max(3, b.radius * 6.5), 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(px, py, b.radius * sc, 0, Math.PI * 2); ctx.fill();   // true size ratio vs Sun
           ctx.fillStyle = 'rgba(242,237,228,0.8)';
           ctx.font = '10px "DM Mono", monospace';
           ctx.fillText(b.nameEn.split(' ')[0].toUpperCase(), px + 8, py - 6);
@@ -4136,7 +4148,7 @@
           const ma = orreryState.angle * 13.3687 + 1.1;
           const [mx, my] = proj({ x: earthPt.x + Math.cos(ma) * 1.05, y: earthPt.y, z: earthPt.z + Math.sin(ma) * 1.05 });
           ctx.fillStyle = '#C8CED4';
-          ctx.beginPath(); ctx.arc(mx, my, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(mx, my, realRadius(1737.4) * sc, 0, Math.PI * 2); ctx.fill();
         }
       }
       requestAnimationFrame(draw);

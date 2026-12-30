@@ -993,6 +993,21 @@
     color: rgba(242,237,228,0.66); border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.55rem;
   }
   .scale-note strong { color: var(--accent); font-weight: 600; }
+  .focus-status {
+    font-size: 0.74rem; color: var(--accent); font-family: var(--font-mono);
+    direction: rtl; unicode-bidi: isolate;
+  }
+  .observatory-shell:fullscreen, .observatory-shell.pseudo-fullscreen {
+    background: #05060A; overflow-y: auto; padding: 0.6rem;
+  }
+  .observatory-shell.pseudo-fullscreen {
+    position: fixed; inset: 0; z-index: 9999;
+  }
+  .observatory-shell:fullscreen .obs-viewport,
+  .observatory-shell.pseudo-fullscreen .obs-viewport {
+    height: calc(100vh - 235px); min-height: 320px;
+  }
+  #obs-viewport:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
   /* Light-cone telemetry chips */
   .lc-chips {
@@ -1719,7 +1734,7 @@
       <span class="obs-engine-badge" id="obs-engine-badge">INITIALIZING…</span>
     </div>
 
-    <div class="obs-viewport" id="obs-viewport">
+    <div class="obs-viewport" id="obs-viewport" tabindex="0" aria-label="منظومه کپلری: با درگ بچرخانید، با کلیک روی جرم روی آن زوم کنید">
       <div id="obs-webgl-mount"></div>
       <canvas id="obs-2d-canvas"></canvas>
 
@@ -1736,6 +1751,7 @@
         <button class="zoom-btn" id="zoom-in" type="button" title="Zoom In" aria-label="Zoom in">+</button>
         <button class="zoom-btn" id="zoom-out" type="button" title="Zoom Out" aria-label="Zoom out">−</button>
         <button class="zoom-btn" id="zoom-reset" type="button" title="Reset Camera" aria-label="Reset camera">↺</button>
+        <button class="zoom-btn" id="obs-fullscreen" type="button" title="تمام‌صفحه" aria-label="تمام‌صفحه">⛶</button>
       </div>
     </div>
 
@@ -1768,6 +1784,9 @@
         <button class="ctrl-btn toggle-on" id="layer-small" type="button">اجرام کوچک</button>
         <button class="ctrl-btn toggle-on" id="layer-pop" type="button">جمعیت‌ها (کمربندها و ابر اورت)</button>
         <button class="ctrl-btn toggle-on" id="layer-bounds" type="button">مرزها (هلیوپاز تا هیل)</button>
+        <button class="ctrl-btn" id="focus-zoom" type="button">زوم روی جرم انتخاب‌شده</button>
+        <button class="ctrl-btn" id="focus-system" type="button">نمای کل منظومه</button>
+        <span class="focus-status" id="focus-status"></span>
         <div class="scale-note" id="scale-note"></div>
       </div>
 
@@ -2156,7 +2175,7 @@
       tabSun: "خورشید برش‌خورده",
       tabOrrery: "منظومه کپلری + JWST",
       tabLightcone: "آزمایشگاه نسبیتی ۸:۲۰",
-      obsScrollHint: "درگ: چرخش · Ctrl+Wheel یا +/−: بزرگ‌نمایی",
+      obsScrollHint: "درگ: چرخش · کلیک روی جرم: قفل و زوم · پینچ یا Ctrl+Wheel: زوم · ⛶: تمام‌صفحه",
       lblCutaway: "برش داخلی",
       lblPhotons: "سرعت فوتون",
       btnPause: "توقف",
@@ -2196,7 +2215,7 @@
       tabSun: "Cutaway Sun Shader",
       tabOrrery: "Keplerian Orrery + JWST",
       tabLightcone: "8:20 Gravity Cone",
-      obsScrollHint: "Drag: Rotate · Ctrl+Wheel or +/−: Zoom",
+      obsScrollHint: "Drag: rotate · Click a body: lock & zoom · Pinch / Ctrl+Wheel: zoom · ⛶: fullscreen",
       lblCutaway: "Core Cutaway",
       lblPhotons: "Photon Rate",
       btnPause: "Pause",
@@ -2929,7 +2948,78 @@
   let sunState = { cutaway: 0.48, photonSpeed: 1.0 };
   let orreryState = { playing: true, speed: 0.9, selectedId: 'jwst', angle: 0 }; // angle = Earth mean-anomaly advance since J2000
   let lcState = { released: false, elapsedSec: 0, waveR: 0, hit: { mercury: false, venus: false, earth: false, mars: false } };
-  let camState = { yaw: 0.55, pitch: 0.42, targetYaw: 0.55, targetPitch: 0.42, dist: 24, targetDist: 24 };
+  let camState = { yaw: 0.55, pitch: 0.42, targetYaw: 0.55, targetPitch: 0.42, dist: 24, targetDist: 24,
+    tx: 0, ty: 0, tz: 0,                 // smoothed look-at target (world)
+    panX: 0, panY: 0, panZ: 0,           // user pan offset from the target
+    focusId: null, focusLevel: 0,        // 0 system, 1 region, 2 body, 3 close, 4 surface
+    velYaw: 0, velPitch: 0,              // drag inertia
+    transition: null,                    // {t, dur, fromX,fromY,fromZ, fromDist, toDist}
+    suppressClickUntil: 0 };
+  const FOCUS_LEVEL_FA = ['نمای کل منظومه', 'نمای منطقه', 'نمای جرم', 'نمای نزدیک', 'نمای سطح'];
+  const FOCUS_LEVEL_EN = ['System view', 'Region view', 'Body view', 'Close view', 'Surface view'];
+  function focusBodyData() {
+    return camState.focusId ? SOLAR_BODIES.find(b => b.id === camState.focusId) : null;
+  }
+  // Camera distance for each zoom level, scaled by the body's on-screen
+  // radius so every body - Jupiter or Bennu - fills the frame the same way.
+  function focusDistFor(b, level) {
+    if (b.id === 'sun') return [defaultOrreryDist(), 38, 20, 11.5, 7.2][level] || 20;
+    const r = b.id === 'jwst' ? 0.46 : displayRadiusFor(b);
+    if (level <= 0) return defaultOrreryDist();
+    if (level === 1) return Math.max(3.2, Math.min(260, displayA(b.rAU) * 0.55 + r * 8));
+    if (level === 2) return Math.max(0.9, Math.min(20, r * 30));
+    if (level === 3) return Math.max(0.26, Math.min(7, r * 9));
+    return Math.max(0.085, Math.min(3.2, r * 3.2));
+  }
+  function minCamDist() {
+    const b = focusBodyData();
+    return b ? focusDistFor(b, 4) * 0.55 : 0.35;
+  }
+  function updateFocusStatus() {
+    const el = document.getElementById('focus-status');
+    if (!el) return;
+    const b = focusBodyData();
+    const isFa = state.lang === 'fa';
+    el.textContent = b
+      ? (isFa ? 'قفل روی ' + b.nameFa + ' · ' + FOCUS_LEVEL_FA[camState.focusLevel] + ' (' + camState.focusLevel + '/۴)'
+              : 'Locked on ' + b.nameEn + ' · ' + FOCUS_LEVEL_EN[camState.focusLevel] + ' (' + camState.focusLevel + '/4)')
+      : (isFa ? 'نمای کل منظومه · روی هر جرم کلیک کنید تا دوربین رویش قفل شود'
+              : 'System view · click any body to lock the camera on it');
+    const fz = document.getElementById('focus-zoom');
+    if (fz) fz.textContent = isFa
+      ? (camState.focusLevel >= 4 ? 'برگشت به نمای منطقه' : 'زوم عمیق‌تر روی جرم')
+      : (camState.focusLevel >= 4 ? 'Back to region view' : 'Zoom deeper on body');
+  }
+  function startCamTransition(toDist, dur) {
+    camState.transition = { t: 0, dur: dur || 1.25,
+      fromX: camState.tx, fromY: camState.ty, fromZ: camState.tz,
+      fromDist: camState.dist, toDist };
+    camState.targetDist = toDist;
+    camState.velYaw = 0; camState.velPitch = 0;
+  }
+  // Select + fly to a body and lock/follow it. Clicking the same body again
+  // steps one zoom level deeper (multi-level zoom on anything).
+  function focusBody(id, level) {
+    const b = SOLAR_BODIES.find(x => x.id === id);
+    if (!b) return;
+    orreryState.selectedId = id;
+    camState.focusId = id;
+    camState.focusLevel = level;
+    camState.panX = camState.panY = camState.panZ = 0;
+    startCamTransition(focusDistFor(b, level));
+    buildOrreryPills();
+    updateObsHud();
+    updateFocusStatus();
+  }
+  function resetSystemView() {
+    camState.focusId = null;
+    camState.focusLevel = 0;
+    camState.panX = camState.panY = camState.panZ = 0;
+    camState.targetYaw = 0.55;
+    camState.targetPitch = 0.60;
+    startCamTransition(defaultOrreryDist(), 1.4);
+    updateFocusStatus();
+  }
   let orreryHudTick = 0;
 
   // orbitR proportional to real light-travel time (AU ratios 0.387/0.723/1/1.524)
@@ -2981,7 +3071,7 @@
       const b = SOLAR_BODIES.find(x => x.id === orreryState.selectedId) || SOLAR_BODIES[4];
       // Instantaneous heliocentric distance from the solved Kepler state;
       // JWST rides at Sun-Earth L2 (~1.010 AU), not on a Kepler ellipse.
-      const st = b.id === 'jwst' ? null : keplerState(b, orreryState.angle);
+      const st = (b.id === 'jwst' || b.id === 'sun') ? null : keplerState(b, orreryState.angle);
       const rNow = st ? st.rAU : b.rAU;
       const v = b.rAU > 0 ? visVivaKmS(rNow, b.rAU).toFixed(2) + ' km/s' : '0.00 km/s';
       eyebrow.textContent = b.id === 'jwst' ? 'LAGRANGE L2 TELEMETRY'
@@ -3026,7 +3116,7 @@
     const sel = document.getElementById('orrery-body-select');
     if (sel) {
       sel.innerHTML = '';
-      SOLAR_BODIES.filter(b => b.id !== 'sun').forEach(b => {
+      SOLAR_BODIES.forEach(b => {
         const opt = document.createElement('option');
         opt.value = b.id;
         opt.textContent = (state.lang === 'fa' ? b.nameFa : b.nameEn) + (b.catFa ? ' · ' + (state.lang === 'fa' ? b.catFa : b.catEn) : '');
@@ -3041,9 +3131,7 @@
       btn.className = 'body-pill' + (orreryState.selectedId === id ? ' active' : '');
       btn.textContent = id === 'jwst' ? 'JWST @ L2' : (state.lang === 'fa' ? b.nameFa.split(' ')[0] : b.nameEn.split(' ')[0]);
       btn.addEventListener('click', () => {
-        orreryState.selectedId = id;
-        buildOrreryPills();
-        updateObsHud();
+        focusBody(id, camState.focusId === id ? Math.min(4, camState.focusLevel + 1) : 2);
         playChime(id === 'jwst' ? 783.99 : 523.25);
       });
       wrap.appendChild(btn);
@@ -3097,20 +3185,33 @@
         + ' Orbital speeds always follow true Kepler III ratios (n = a<sup>-1.5</sup>). Moons: true period ratios, exaggerated marker distance/size. Belt/Oort populations are schematic distributions, each particle on its own Keplerian orbit. Small-body elements: NASA JPL Small-Body Database (2026); boundaries: NASA (heliopause ~120 AU, Oort cloud 5,000-100,000 AU). Unbound interstellar visitors (Oumuamua, Borisov) are excluded - not gravitationally bound to the Sun.';
   }
   document.getElementById('orrery-body-select').addEventListener('change', (e) => {
-    orreryState.selectedId = e.target.value;
-    buildOrreryPills();
-    updateObsHud();
+    focusBody(e.target.value, 2);
     playChime(659.25);
   });
+  document.getElementById('focus-zoom').addEventListener('click', () => {
+    const id = camState.focusId || orreryState.selectedId;
+    const next = camState.focusId === id
+      ? (camState.focusLevel >= 4 ? 1 : camState.focusLevel + 1) : 2;
+    focusBody(id, next);
+    playChime(587.33);
+  });
+  document.getElementById('focus-system').addEventListener('click', () => {
+    resetSystemView();
+    playChime(440.0);
+  });
+  updateFocusStatus();
   document.getElementById('scale-dist').addEventListener('click', () => {
     orreryScale.dist = orreryScale.dist === 'true' ? 'compressed' : 'true';
-    camState.targetDist = defaultOrreryDist();
+    const fb = focusBodyData();
+    startCamTransition(fb ? focusDistFor(fb, camState.focusLevel) : defaultOrreryDist(), 1.1);
     if (applyOrreryScale) applyOrreryScale();
     updateScaleNote();
     updateObsHud();
   });
   document.getElementById('scale-size').addEventListener('click', () => {
     orreryScale.size = orreryScale.size === 'true' ? 'locator' : 'true';
+    const fb2 = focusBodyData();
+    if (fb2) startCamTransition(focusDistFor(fb2, camState.focusLevel), 0.9);
     if (applyOrreryScale) applyOrreryScale();
     updateScaleNote();
     updateObsHud();
@@ -3145,9 +3246,13 @@
       document.getElementById('ctrl-orrery').classList.toggle('hidden', state.scene !== 'orrery');
       document.getElementById('ctrl-lightcone').classList.toggle('hidden', state.scene !== 'lightcone');
 
+      camState.focusId = null; camState.focusLevel = 0;
+      camState.panX = camState.panY = camState.panZ = 0;
+      camState.transition = null;
       if (state.scene === 'sun') { camState.targetDist = 11.5; camState.targetPitch = 0.28; }
       else if (state.scene === 'orrery') { camState.targetDist = defaultOrreryDist(); camState.targetPitch = 0.60; } // whole system to the scattered disc fits
       else { camState.targetDist = 26; camState.targetPitch = 0.62; }
+      updateFocusStatus();
 
       if (threeReady && switchThreeScene) switchThreeScene(state.scene);
       updateObsHud();
@@ -3155,43 +3260,139 @@
     });
   });
 
-  /* Safe Camera Drag & Zoom (NEVER traps vertical page scroll!) */
+  /* Professional camera: drag-rotate with inertia, shift/right-drag pan,
+     two-finger pinch zoom, wheel zoom (Ctrl+wheel, or plain wheel while
+     focused/fullscreen so page scroll is never trapped), keyboard control.
+     Clicking a body flies to it and locks on (raycast in the 3D scene). */
   const vp = document.getElementById('obs-viewport');
-  let dragging = false, lastX = 0, lastY = 0;
+  const activePointers = new Map();
+  let dragMoved = 0, lastPinchDist = 0, panning = false;
+  vp.addEventListener('contextmenu', (e) => e.preventDefault());
   vp.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button') || e.target.closest('input') || e.target.closest('.obs-hud')) return;
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    dragMoved = 0;
+    panning = e.shiftKey || e.button === 2 || e.button === 1;
+    camState.velYaw = 0; camState.velPitch = 0;
+    try { vp.setPointerCapture(e.pointerId); } catch (_) {}
   });
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    camState.targetYaw -= dx * 0.0065;
-    camState.targetPitch = Math.max(-1.05, Math.min(1.25, camState.targetPitch + dy * 0.0055));
+  vp.addEventListener('pointermove', (e) => {
+    if (!activePointers.has(e.pointerId)) return;
+    const prev = activePointers.get(e.pointerId);
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    dragMoved += Math.abs(dx) + Math.abs(dy);
+    if (activePointers.size === 2) {
+      const [a, b] = [...activePointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinchDist > 0 && d > 0) {
+        camState.transition = null;
+        camState.targetDist = Math.max(minCamDist(),
+          Math.min(maxCamDist(), camState.targetDist * lastPinchDist / d));
+      }
+      lastPinchDist = d;
+      return;
+    }
+    if (activePointers.size !== 1) return;
+    if (panning) {
+      // Pan in the camera plane, scaled by distance so it feels 1:1
+      const k = camState.dist * 0.0016;
+      const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
+      camState.panX -= (cy * dx) * k;
+      camState.panZ += (sy * dx) * k;
+      camState.panY += dy * k;
+    } else {
+      camState.targetYaw -= dx * 0.0058;
+      camState.targetPitch = Math.max(-1.25, Math.min(1.35, camState.targetPitch + dy * 0.0048));
+      camState.velYaw = -dx * 0.0058;
+      camState.velPitch = dy * 0.0048;
+    }
   });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  const endPointer = (e) => {
+    if (dragMoved > 7) camState.suppressClickUntil = performance.now() + 250;
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) lastPinchDist = 0;
+    if (activePointers.size === 0) panning = false;
+  };
+  vp.addEventListener('pointerup', endPointer);
+  vp.addEventListener('pointercancel', endPointer);
 
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement
+      || document.querySelector('.observatory-shell.pseudo-fullscreen'));
+  }
   vp.addEventListener('wheel', (e) => {
-    if (e.ctrlKey || e.metaKey) {
+    if (e.ctrlKey || e.metaKey || camState.focusId || isFullscreen()) {
       e.preventDefault();
-      camState.targetDist = Math.max(1.2, Math.min(maxCamDist(), camState.targetDist * (1 + e.deltaY * 0.0012)));
+      camState.transition = null;
+      const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      camState.targetDist = Math.max(minCamDist(),
+        Math.min(maxCamDist(), camState.targetDist * Math.exp(step * 0.0013)));
     }
   }, { passive: false });
 
   document.getElementById('zoom-in').addEventListener('click', () => {
-    camState.targetDist = Math.max(1.2, camState.targetDist * 0.78);
+    camState.transition = null;
+    camState.targetDist = Math.max(minCamDist(), camState.targetDist * 0.72);
   });
   document.getElementById('zoom-out').addEventListener('click', () => {
-    camState.targetDist = Math.min(maxCamDist(), camState.targetDist * 1.28);
+    camState.transition = null;
+    camState.targetDist = Math.min(maxCamDist(), camState.targetDist * 1.38);
   });
   document.getElementById('zoom-reset').addEventListener('click', () => {
+    if (state.scene === 'orrery') { resetSystemView(); return; }
     camState.targetYaw = 0.55;
-    camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.60 : 0.62;
-    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? defaultOrreryDist() : 26;
+    camState.targetPitch = state.scene === 'sun' ? 0.28 : 0.62;
+    camState.targetDist = state.scene === 'sun' ? 11.5 : 26;
+  });
+
+  /* Fullscreen: real Fullscreen API on the whole observatory shell
+     (tabs + viewport + controls), pseudo-fullscreen fallback for iOS. */
+  const shell = document.querySelector('.observatory-shell');
+  function toggleFullscreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else if (shell.classList.contains('pseudo-fullscreen')) {
+      shell.classList.remove('pseudo-fullscreen');
+      document.body.style.overflow = '';
+      document.getElementById('obs-fullscreen').textContent = '⛶';
+    } else if (shell.requestFullscreen) {
+      shell.requestFullscreen().catch(() => {
+        shell.classList.add('pseudo-fullscreen');
+        document.body.style.overflow = 'hidden';
+        document.getElementById('obs-fullscreen').textContent = '✕';
+      });
+    } else if (shell.webkitRequestFullscreen) {
+      shell.webkitRequestFullscreen();
+    } else {
+      shell.classList.add('pseudo-fullscreen');
+      document.body.style.overflow = 'hidden';
+      document.getElementById('obs-fullscreen').textContent = '✕';
+    }
+  }
+  document.getElementById('obs-fullscreen').addEventListener('click', toggleFullscreen);
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev =>
+    document.addEventListener(ev, () => {
+      const btn = document.getElementById('obs-fullscreen');
+      if (btn) btn.textContent = isFullscreen() ? '✕' : '⛶';
+      window.dispatchEvent(new Event('resize'));
+    }));
+
+  vp.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === '+' || k === '=') { camState.transition = null; camState.targetDist = Math.max(minCamDist(), camState.targetDist * 0.78); }
+    else if (k === '-' || k === '_') { camState.transition = null; camState.targetDist = Math.min(maxCamDist(), camState.targetDist * 1.28); }
+    else if (k === 'ArrowLeft') camState.targetYaw += 0.14;
+    else if (k === 'ArrowRight') camState.targetYaw -= 0.14;
+    else if (k === 'ArrowUp') camState.targetPitch = Math.min(1.35, camState.targetPitch + 0.1);
+    else if (k === 'ArrowDown') camState.targetPitch = Math.max(-1.25, camState.targetPitch - 0.1);
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+    else if (k === '0') resetSystemView();
+    else if (k === 'Enter' && state.scene === 'orrery') {
+      const id = camState.focusId || orreryState.selectedId;
+      focusBody(id, camState.focusId === id ? Math.min(4, camState.focusLevel + 1) : 2);
+    } else return;
+    e.preventDefault();
   });
 
   /* -------------------------------------------------------------
@@ -3235,7 +3436,7 @@
       starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xF2EDE4, size: 0.34, transparent: true, opacity: 0.72 }));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xF2EDE4, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.72 }));
     scene.add(stars);
 
     const ambient = new THREE.AmbientLight(0x8899bb, 0.42);
@@ -3509,6 +3710,7 @@
           gl_FragColor = vec4(col, 1.0);
         }`
     }));
+    orrerySun.userData = { bodyId: 'sun' };
     orreryGroup.add(orrerySun);
     const orreryGlowCanvas = document.createElement('canvas');
     orreryGlowCanvas.width = orreryGlowCanvas.height = 256;
@@ -3552,7 +3754,7 @@
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       const points = new THREE.Points(geo, new THREE.PointsMaterial({
-        size, vertexColors: true, transparent: true, opacity, depthWrite: false }));
+        size: size * 20, sizeAttenuation: false, vertexColors: true, transparent: true, opacity, depthWrite: false }));
       points.frustumCulled = false;
       orreryGroup.add(points);
       const pop = { data, pos, geo, points };
@@ -3603,7 +3805,7 @@
     const oortGeo = new THREE.BufferGeometry();
     oortGeo.setAttribute('position', new THREE.BufferAttribute(oortPos, 3));
     const oortCloud = new THREE.Points(oortGeo, new THREE.PointsMaterial({
-      color: 0xBCD4E8, size: 0.16, transparent: true, opacity: 0.5, depthWrite: false }));
+      color: 0xBCD4E8, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.5, depthWrite: false }));
     oortCloud.frustumCulled = false;
     orreryGroup.add(oortCloud);
     function updateOortCloud() {
@@ -3747,7 +3949,7 @@
     // Irregular rock geometry: deterministic radial displacement of a sphere,
     // so asteroids/comet nuclei are lumpy, not billiard balls.
     function irregularGeometry(radius, seedNum) {
-      const geo = new THREE.SphereGeometry(radius, 30, 22);
+      const geo = new THREE.SphereGeometry(radius, 46, 34);
       const posA = geo.attributes.position;
       const v = new THREE.Vector3();
       for (let i = 0; i < posA.count; i++) {
@@ -3848,7 +4050,7 @@
         const seed = b.id === 'jupiter' ? 17.3 : idx * 3.7 + 1.3;
         const isRock = b.small && !DWARF_IDS.includes(b.id) && !CANDIDATE_IDS.includes(b.id);
         const bodyGeo = isRock ? irregularGeometry(b.radius, seed)
-                               : new THREE.SphereGeometry(b.radius, b.small ? 48 : 72, b.small ? 36 : 54);
+                               : new THREE.SphereGeometry(b.radius, b.small ? 64 : 96, b.small ? 48 : 72);
         const mesh = new THREE.Mesh(bodyGeo, planetMaterial(art, seed));
         mesh.userData = { bodyId: b.id };
         // Haumea is a triaxial ellipsoid (fast spin); Arrokoth is bilobed.
@@ -3939,7 +4141,8 @@
         }
         orreryGroup.add(grp);
         planetMeshes[b.id] = { mesh: grp, data: b, spinMesh: mesh, spin: art.spin,
-                               label, baseScale, isSmall: !!b.small };
+                               label, baseScale, isSmall: !!b.small,
+                               hitProxy, proxyBase: Math.max(displayRadiusFor(b), 0.55) };
 
         if (b.id === 'earth') {
           // Moon: sidereal period 27.321661 d => 13.3687 laps per Earth year;
@@ -3961,7 +4164,7 @@
       }
     });
     // Pulsing selection ring that follows the chosen body
-    const orrerySelRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 72),
+    const orrerySelRing = new THREE.Mesh(new THREE.RingGeometry(0.972, 1.0, 96),
       new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.85,
         side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     orrerySelRing.rotation.x = -Math.PI / 2;
@@ -4278,25 +4481,50 @@
     // Raycaster for clicking planets in Orrery
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    renderer.domElement.addEventListener('click', (e) => {
-      if (state.scene !== 'orrery') return;
+    function pickBody(e) {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
       pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const targets = Object.values(planetMeshes).map(p => p.mesh);
+      const targets = [orrerySun, ...Object.values(planetMeshes).map(p => p.mesh)];
       const hits = raycaster.intersectObjects(targets, true);
-      if (hits.length) {
-        let obj = hits[0].object;
+      for (const hit of hits) {
+        let obj = hit.object;
         while (obj && !obj.userData.bodyId) obj = obj.parent;
-        if (obj && obj.userData.bodyId) {
-          orreryState.selectedId = obj.userData.bodyId;
-          buildOrreryPills();
-          updateObsHud();
-          playChime(659.25);
-        }
+        if (obj && obj.userData.bodyId) return obj.userData.bodyId;
+      }
+      return null;
+    }
+    // Click picking lives on the viewport, not the canvas: pointer capture
+    // for drag-rotate retargets the click event to the viewport element.
+    vp.addEventListener('click', (e) => {
+      if (state.scene !== 'orrery') return;
+      if (e.target.closest('button') || e.target.closest('input') || e.target.closest('.obs-hud')) return;
+      if (performance.now() < camState.suppressClickUntil) return; // it was a drag
+      const id = pickBody(e);
+      if (id) {
+        focusBody(id, camState.focusId === id ? Math.min(4, camState.focusLevel + 1) : 2);
+        playChime(659.25);
       }
     });
+    vp.addEventListener('dblclick', (e) => {
+      if (state.scene !== 'orrery') return;
+      if (e.target.closest('button') || e.target.closest('.obs-hud')) return;
+      if (!pickBody(e)) resetSystemView();
+    });
+    // Public camera API (also used by automated live-site tests)
+    window.CosmosOrrery = {
+      focusBody, resetSystemView,
+      getState: () => ({ scene: state.scene, focusId: camState.focusId,
+        focusLevel: camState.focusLevel, dist: camState.dist, targetDist: camState.targetDist,
+        target: [camState.tx, camState.ty, camState.tz],
+        selectedId: orreryState.selectedId, transitioning: !!camState.transition }),
+      bodyPosition: (id) => {
+        if (id === 'sun') return [0, 0, 0];
+        const en = planetMeshes[id];
+        return en ? [en.mesh.position.x, en.mesh.position.y, en.mesh.position.z] : null;
+      }
+    };
 
     switchThreeScene = (name) => {
       sunGroup.visible = name === 'sun';
@@ -4313,29 +4541,19 @@
       const nh = mount.clientHeight || 520;
       camera.aspect = nw / nh;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(nw, nh);
     });
     resizeObs.observe(mount);
 
     let lastT = performance.now();
     function tick(now) {
-      const dt = REDUCED_MOTION ? 0 : Math.min(0.05, (now - lastT) / 1000);
+      // Camera/transitions run on wall-clock time (capped 0.25s) so a fly-to
+      // takes its stated duration even on a slow device; simulation time is
+      // capped tighter so orbits never jump.
+      const rawDt = Math.min(0.5, Math.max(0.0001, (now - lastT) / 1000));
+      const dt = REDUCED_MOTION ? 0 : Math.min(0.05, rawDt);
       lastT = now;
-
-      // Damped orbit camera
-      camState.yaw += (camState.targetYaw - camState.yaw) * 0.08;
-      camState.pitch += (camState.targetPitch - camState.pitch) * 0.08;
-      camState.dist += (camState.targetDist - camState.dist) * 0.08;
-
-      camera.position.set(
-        Math.cos(camState.pitch) * Math.sin(camState.yaw) * camState.dist,
-        Math.sin(camState.pitch) * camState.dist,
-        Math.cos(camState.pitch) * Math.cos(camState.yaw) * camState.dist
-      );
-      camera.lookAt(0, 0, 0);
-      camera.near = Math.max(0.05, camState.dist / 4000);
-      camera.updateProjectionMatrix();
-      stars.scale.setScalar(Math.max(1, camState.dist / 46));
       stars.rotation.y += dt * 0.008;
 
       // Update Sun Shader + photons
@@ -4443,19 +4661,29 @@
           ct.coma.scale.setScalar(Math.min(1.6, Math.max(0.3, 1.1 / rAU)));
           ct.coma.material.opacity = Math.min(0.7, Math.max(0.1, 0.9 / (rAU * rAU)));
         });
-        // Labels: major bodies always, any other body while selected
+        // Labels: major bodies always, any other body while selected;
+        // hidden when the camera is closer than the label is wide.
         Object.values(planetMeshes).forEach(entry => {
-          if (entry.label && entry.isSmall) {
-            entry.label.visible = MAJOR_LABEL_IDS.includes(entry.data.id)
+          if (entry.label) {
+            const wanted = !entry.isSmall || MAJOR_LABEL_IDS.includes(entry.data.id)
               || orreryState.selectedId === entry.data.id;
+            entry.label.visible = wanted && camState.dist > entry.label.scale.x * 2.3;
+          }
+          if (entry.hitProxy) {
+            const want = Math.max(displayRadiusFor(entry.data) * 1.7,
+              Math.min(0.55, camState.dist * 0.02));
+            entry.hitProxy.scale.setScalar(want / entry.proxyBase);
           }
         });
         // Selection ring follows the chosen body
+        if (planetMeshes.jwst) {
+          planetMeshes.jwst.mesh.visible = !(camState.focusId && camState.focusId !== 'jwst' && camState.dist < 1.6);
+        }
         const sel = planetMeshes[orreryState.selectedId];
-        if (sel) {
+        if (sel && camState.dist > displayRadiusFor(sel.data) * 7) {
           orrerySelRing.visible = true;
           orrerySelRing.position.copy(sel.mesh.position);
-          const base = Math.max(0.75, displayRadiusFor(sel.data) * 2.1);
+          const base = camState.dist > 12 ? Math.max(0.75, displayRadiusFor(sel.data) * 2.1) : displayRadiusFor(sel.data) * 2.5;
           orrerySelRing.scale.setScalar(base * (1 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.07));
           orrerySelRing.material.opacity = 0.65 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.25;
         } else {
@@ -4542,6 +4770,55 @@
         });
       }
 
+      // ---- Camera: inertia, eased fly-to transitions, exact follow lock ----
+      // Runs AFTER bodies move, so a locked body never lags off-centre,
+      // even Mercury at high time speed.
+      if (activePointers.size === 0 && (Math.abs(camState.velYaw) > 0.00004 || Math.abs(camState.velPitch) > 0.00004)) {
+        camState.targetYaw += camState.velYaw;
+        camState.targetPitch = Math.max(-1.25, Math.min(1.35, camState.targetPitch + camState.velPitch));
+        const decay = Math.exp(-rawDt * 2.4);
+        camState.velYaw *= decay; camState.velPitch *= decay;
+      }
+      const dampK = 1 - Math.exp(-rawDt * 7.5);
+      camState.yaw += (camState.targetYaw - camState.yaw) * dampK;
+      camState.pitch += (camState.targetPitch - camState.pitch) * dampK;
+      let desiredX = 0, desiredY = 0, desiredZ = 0;
+      if (state.scene === 'orrery' && camState.focusId && camState.focusId !== 'sun') {
+        const en = planetMeshes[camState.focusId];
+        if (en) { desiredX = en.mesh.position.x; desiredY = en.mesh.position.y; desiredZ = en.mesh.position.z; }
+      }
+      if (camState.transition) {
+        const tr = camState.transition;
+        tr.t += rawDt / tr.dur;
+        const x = Math.min(1, tr.t);
+        const ease = x * x * x * (x * (x * 6 - 15) + 10); // smootherstep
+        camState.tx = tr.fromX + (desiredX - tr.fromX) * ease;
+        camState.ty = tr.fromY + (desiredY - tr.fromY) * ease;
+        camState.tz = tr.fromZ + (desiredZ - tr.fromZ) * ease;
+        camState.dist = Math.exp(Math.log(tr.fromDist) + (Math.log(tr.toDist) - Math.log(tr.fromDist)) * ease);
+        if (x >= 1) { camState.transition = null; camState.dist = tr.toDist; }
+      } else {
+        camState.tx = desiredX; camState.ty = desiredY; camState.tz = desiredZ;
+        camState.dist += (camState.targetDist - camState.dist) * (1 - Math.exp(-rawDt * 6));
+        if (Math.abs(camState.targetDist - camState.dist) < camState.targetDist * 0.0005) {
+          camState.dist = camState.targetDist;
+        }
+      }
+      const lookX = camState.tx + camState.panX;
+      const lookY = camState.ty + camState.panY;
+      const lookZ = camState.tz + camState.panZ;
+      camera.position.set(
+        lookX + Math.cos(camState.pitch) * Math.sin(camState.yaw) * camState.dist,
+        lookY + Math.sin(camState.pitch) * camState.dist,
+        lookZ + Math.cos(camState.pitch) * Math.cos(camState.yaw) * camState.dist
+      );
+      camera.lookAt(lookX, lookY, lookZ);
+      camera.near = Math.max(0.0004, camState.dist / 3000);
+      camera.far = Math.max(400, camState.dist * 60 + 3000000 * (orreryScale.dist === 'true' ? 1 : 0.001));
+      camera.updateProjectionMatrix();
+      stars.position.set(lookX, lookY, lookZ);
+      stars.scale.setScalar(Math.max(1, camState.dist / 46));
+
       renderer.render(scene, camera);
       requestAnimationFrame(tick);
     }
@@ -4575,7 +4852,7 @@
       const h = c.clientHeight || 520;
       ctx.clearRect(0, 0, w, h);
       const cx = w / 2, cy = h / 2;
-      const zoom = 26 / Math.max(8, camState.dist);
+      const zoom = 26 / Math.max(0.12, camState.dist);
 
       if (state.scene === 'sun') {
         const r = Math.min(w, h) * 0.28 * zoom;
@@ -4628,12 +4905,19 @@
         // 2D fallback: same Kepler solution, projected (x, z squashed, y lifted)
         if (orreryState.playing && state.scene === 'orrery') orreryState.angle += 0.006 * orreryState.speed;
         const sc = Math.min(w, h) * 0.0135 * zoom * (orreryScale.dist === 'true' ? 0.10 : 1);
-        const proj = (pt) => [cx + pt.x * sc, cy + pt.z * sc * 0.62 - pt.y * sc * 0.9];
+        let fx = 0, fy = 0, fz = 0;
+        const fb = focusBodyData();
+        if (fb && fb.id !== 'sun' && fb.id !== 'jwst') {
+          const fp = keplerState(fb, orreryState.angle);
+          fx = fp.x; fy = fp.y; fz = fp.z;
+        }
+        const proj = (pt) => [cx + (pt.x - fx) * sc, cy + (pt.z - fz) * sc * 0.62 - (pt.y - fy) * sc * 0.9];
         const sunPx = SOLAR_BODIES[0].radius * sc;   // same single size scale as 3D
-        const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, sunPx * 1.5);
+        const [sunX, sunY] = proj({ x: 0, y: 0, z: 0 });
+        const sg = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, Math.max(2, sunPx * 1.5));
         sg.addColorStop(0, '#FFF6DA'); sg.addColorStop(0.45, '#F2B864'); sg.addColorStop(1, 'rgba(224,163,88,0)');
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, sunPx * 1.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(cx, cy, sunPx, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sunX, sunY, sunPx * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(sunX, sunY, sunPx, 0, Math.PI * 2); ctx.fill();
         let earthPt = null;
         SOLAR_BODIES.slice(1).forEach(b => {
           if (b.id === 'jwst') return;

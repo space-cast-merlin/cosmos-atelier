@@ -11,6 +11,11 @@
 <meta property="og:title" content="کهکشان راه شیری | آتلیه کیهان" />
 <meta property="og:description" content="از نمای کل کهکشان تا همسایگی خورشید، با مقیاس واقعی و منابع اولیه." />
 <meta property="og:url" content="https://space-cast-merlin.github.io/cosmos-atelier/milky-way.html" />
+<meta property="og:image" content="https://space-cast-merlin.github.io/cosmos-atelier/images/s01e08_neptune_kuiper.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="کهکشان راه شیری | آتلیه کیهان" />
+<meta name="twitter:description" content="از نمای کل کهکشان تا همسایگی خورشید، با مقیاس واقعی و منابع اولیه." />
+<meta name="twitter:image" content="https://space-cast-merlin.github.io/cosmos-atelier/images/s01e08_neptune_kuiper.jpg" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2307080B'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23E0A358'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='9' fill='none' stroke='%23F2EDE4' stroke-width='3' transform='rotate(-18 32 32)'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -826,6 +831,12 @@ function frame(now){
 window.__galaxy = { SCI, ARMS, armRadius, vcModel, omegaRadPerMyr, orbitalPeriodMyr,
   state, cam, selectInfo, sunPos, get particleCount(){return particleCount;},
   get drawnCount(){return drawnCount;} };
+</script>
+<script>
+/* WebGL context-loss recovery (audit P0) */
+(function(){function notice(restored){var old=document.getElementById('webgl-context-notice');if(old)old.remove();var box=document.createElement('div');box.id='webgl-context-notice';box.setAttribute('role','alert');box.style.cssText='position:fixed;inset-inline:1rem;bottom:1rem;z-index:9999;max-width:34rem;margin-inline:auto;padding:1rem 1.1rem;border:1px solid rgba(224,163,88,.55);border-radius:14px;background:rgba(10,11,16,.94);color:#F2EDE4;font:500 .95rem/1.9 Vazirmatn,system-ui,sans-serif;text-align:center';box.innerHTML=(restored?'اتصال گرافیکی برگشت؛ برای ادامه صفحه را تازه کنید. ':'اتصال گرافیکی مرورگر موقتاً قطع شد؛ با تازه‌کردن صفحه کهکشان برمی‌گردد. ')+'<button type="button" style="margin-inline-start:.5rem;padding:.3rem .9rem;border-radius:999px;border:1px solid rgba(224,163,88,.7);background:transparent;color:#E0A358;cursor:pointer;font:inherit">تازه‌کردن</button>';box.querySelector('button').addEventListener('click',function(){location.reload()});document.body.appendChild(box)}
+document.addEventListener('webglcontextlost',function(e){e.preventDefault();notice(false)},true);
+document.addEventListener('webglcontextrestored',function(){notice(true)},true);})();
 </script>
 </body>
 </html>

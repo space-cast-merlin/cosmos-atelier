@@ -2711,29 +2711,87 @@
   /* -------------------------------------------------------------
      10. Shared Physics & NASA Telemetry Data for Observatory
      ------------------------------------------------------------- */
+  // Keplerian elements: NASA JPL Approximate Positions of the Planets, Table 1
+  // (mean ecliptic/equinox J2000, valid 1800-2050). rAU = semi-major axis a [AU],
+  // e = eccentricity, incl/meanLong/longPeri/longNode in degrees, period = a^1.5 yr
+  // (Kepler III, two-body). Display scales are explicit power-law compressions so
+  // the whole system fits one viewport: display a = 9.4*a_AU^0.35,
+  // display radius = 0.62*(R/R_earth)^0.42. Ratios, periods and eccentricities
+  // themselves are NOT compressed.
   const SOLAR_BODIES = [
     { id: 'sun',     nameFa: 'خورشید (G2V)',       nameEn: 'Sun (G2V)',        rAU: 0.0,   a: 0.0,  e: 0.0,    speed: 0.0,   radius: 2.35, color: '#E0A358', tilt: '7.25°',  light: '00:00',  descFa: 'راکتور همجوشی هیدروژن در مرکز منظومه با ۹۹.۸۶٪ از کل جرم.', descEn: 'Central fusion reactor holding 99.86% of total Solar System mass.' },
-    { id: 'mercury', nameFa: 'عطارد',              nameEn: 'Mercury',          rAU: 0.387, a: 4.9,  e: 0.2056, speed: 1.607, radius: 0.34, color: '#B7A99A', tilt: '0.03°',  light: '03:13',  descFa: 'نزدیک‌ترین سیاره با خروج از مرکز مداری بالا و هسته آهنی بزرگ.', descEn: 'Innermost world with pronounced eccentricity and an oversized iron core.' },
-    { id: 'venus',   nameFa: 'زهره',               nameEn: 'Venus',            rAU: 0.723, a: 6.9,  e: 0.0067, speed: 1.174, radius: 0.56, color: '#D8C39E', tilt: '177.4°', light: '06:01',  descFa: 'چرخش معکوس در زیر جوّ غلیظ دی‌اکسید کربن با اثر گلخانه‌ای مهارنشدنی.', descEn: 'Retrograde spin beneath a runaway CO₂ blanket at 92 bar surface pressure.' },
-    { id: 'earth',   nameFa: 'زمین + ماه',         nameEn: 'Earth + Moon',     rAU: 1.000, a: 9.4,  e: 0.0167, speed: 1.000, radius: 0.62, color: '#5E9AC7', tilt: '23.44°', light: '08:19',  descFa: 'تنها زیستگاه شناخته‌شده با سپر مغناطیسی پایدار و هاله فرسنل آبی.', descEn: 'Ocean refuge shielded by a dipole magnetosphere and blue Fresnel limb.' },
-    { id: 'jwst',    nameFa: 'تلسکوپ JWST @ L2',   nameEn: 'JWST @ L2',        rAU: 1.010, a: 10.65,e: 0.0167, speed: 1.000, radius: 0.22, color: '#F0C76B', tilt: 'Sunshield', light: '08:24', descFa: 'دقیقاً بین مدار زمین و مریخ (نقطه لاگرانژی L2 در فاصله ۱.۵ میلیون کیلومتری).', descEn: 'Anchored strictly between Earth and Mars orbits at anti-sunward L2 (1.5M km).' },
-    { id: 'mars',    nameFa: 'مریخ',               nameEn: 'Mars',             rAU: 1.524, a: 12.9, e: 0.0934, speed: 0.808, radius: 0.45, color: '#C47B5B', tilt: '25.19°', light: '12:40',  descFa: 'سیاره سرخ با دره‌های چهارهزار کیلومتری و خروج از مرکز محسوس.', descEn: 'Red world of ancient river deltas and a distinctly eccentric orbit.' },
-    { id: 'jupiter', nameFa: 'مشتری',              nameEn: 'Jupiter',          rAU: 5.203, a: 17.6, e: 0.0489, speed: 0.439, radius: 1.28, color: '#D1B38D', tilt: '3.13°',  light: '43:15',  descFa: 'بزرگ‌ترین سیاره منظومه با جرم بیش از دو برابر تمامی سیارات دیگر.', descEn: 'Giant shepherd holding more than twice the mass of all other planets combined.' },
-    { id: 'saturn',  nameFa: 'زحل و حلقه‌ها',       nameEn: 'Saturn & Rings',   rAU: 9.582, a: 22.8, e: 0.0565, speed: 0.325, radius: 1.08, color: '#C8B899', tilt: '26.73°', light: '79:38',  descFa: 'سیستم حلقه‌های یخی چندلایه با شکاف کاسینی و سایه واقعی روی حلقه‌ها.', descEn: 'Multi-band icy ring architecture sculpted by Mimas resonance and Cassini shadow.' },
-    { id: 'uranus',  nameFa: 'اورانوس',            nameEn: 'Uranus',           rAU: 19.20, a: 27.6, e: 0.0457, speed: 0.228, radius: 0.72, color: '#8CC4CF', tilt: '97.77°', light: '159:38', descFa: 'غول یخی که تقریباً به‌صورت افقی در مدار خود می‌غلتد.', descEn: 'Ice giant rolling nearly sideways on its orbital plane.' },
-    { id: 'neptune', nameFa: 'نپتون',              nameEn: 'Neptune',          rAU: 30.07, a: 31.8, e: 0.0113, speed: 0.182, radius: 0.70, color: '#6E95BA', tilt: '28.32°', light: '250:00', descFa: 'دورترین سیاره اصلی با تندبادهای مافوق‌صوت ۲۱۰۰ کیلومتری.', descEn: 'Outer sapphire sentinel driven by supersonic 2,100 km/h methane winds.' }
+    { id: 'mercury', nameFa: 'عطارد',              nameEn: 'Mercury',          rAU: 0.38709927, a: 6.74,  e: 0.20563593, period: 0.2408, radius: 0.41, color: '#B7A99A', tilt: '0.03°',  light: '03:13',  incl: 7.00497902, meanLong: 252.2503235, longPeri: 77.45779628, longNode: 48.33076593, descFa: 'نزدیک‌ترین سیاره با خروج از مرکز مداری بالا و هسته آهنی بزرگ.', descEn: 'Innermost world with pronounced eccentricity and an oversized iron core.' },
+    { id: 'venus',   nameFa: 'زهره',               nameEn: 'Venus',            rAU: 0.72333566, a: 8.39,  e: 0.00677672, period: 0.6152, radius: 0.61, color: '#D8C39E', tilt: '177.4°', light: '06:01',  incl: 3.39467605, meanLong: 181.9790995, longPeri: 131.60246718, longNode: 76.67984255, descFa: 'چرخش معکوس در زیر جوّ غلیظ دی‌اکسید کربن با اثر گلخانه‌ای مهارنشدنی.', descEn: 'Retrograde spin beneath a runaway CO₂ blanket at 92 bar surface pressure.' },
+    { id: 'earth',   nameFa: 'زمین + ماه',         nameEn: 'Earth + Moon',     rAU: 1.00000261, a: 9.40,  e: 0.01671123, period: 1.0, radius: 0.62, color: '#5E9AC7', tilt: '23.44°', light: '08:19',  incl: -1.531e-05, meanLong: 100.46457166, longPeri: 102.93768193, longNode: 0.0, descFa: 'تنها زیستگاه شناخته‌شده با سپر مغناطیسی پایدار و هاله فرسنل آبی.', descEn: 'Ocean refuge shielded by a dipole magnetosphere and blue Fresnel limb.' },
+    { id: 'jwst',    nameFa: 'تلسکوپ JWST @ L2',   nameEn: 'JWST @ L2',        rAU: 1.0100782, a: 9.43,e: 0.01671123, period: 1.0, radius: 0.22, color: '#F0C76B', tilt: 'Sunshield', light: '08:24', incl: 0.0, meanLong: 100.46457166, longPeri: 102.93768193, longNode: 0.0, descFa: 'دقیقاً بین مدار زمین و مریخ (نقطه لاگرانژی L2 در فاصله ۱.۵ میلیون کیلومتری).', descEn: 'Anchored strictly between Earth and Mars orbits at anti-sunward L2 (1.5M km).' },
+    { id: 'mars',    nameFa: 'مریخ',               nameEn: 'Mars',             rAU: 1.52371034, a: 10.89, e: 0.0933941, period: 1.8808, radius: 0.48, color: '#C47B5B', tilt: '25.19°', light: '12:40',  incl: 1.84969142, meanLong: -4.55343205, longPeri: -23.94362959, longNode: 49.55953891, descFa: 'سیاره سرخ با دره‌های چهارهزار کیلومتری و خروج از مرکز محسوس.', descEn: 'Red world of ancient river deltas and a distinctly eccentric orbit.' },
+    { id: 'jupiter', nameFa: 'مشتری',              nameEn: 'Jupiter',          rAU: 5.202887, a: 16.74, e: 0.04838624, period: 11.8677, radius: 1.71, color: '#D1B38D', tilt: '3.13°',  light: '43:16',  incl: 1.30439695, meanLong: 34.39644051, longPeri: 14.72847983, longNode: 100.47390909, descFa: 'بزرگ‌ترین سیاره منظومه با جرم بیش از دو برابر تمامی سیارات دیگر.', descEn: 'Giant shepherd holding more than twice the mass of all other planets combined.' },
+    { id: 'saturn',  nameFa: 'زحل و حلقه‌ها',       nameEn: 'Saturn & Rings',   rAU: 9.53667594, a: 20.70, e: 0.05386179, period: 29.4507, radius: 1.59, color: '#C8B899', tilt: '26.73°', light: '79:19',  incl: 2.48599187, meanLong: 49.95424423, longPeri: 92.59887831, longNode: 113.66242448, descFa: 'سیستم حلقه‌های یخی چندلایه با شکاف کاسینی و سایه واقعی روی حلقه‌ها.', descEn: 'Multi-band icy ring architecture sculpted by Mimas resonance and Cassini shadow.' },
+    { id: 'uranus',  nameFa: 'اورانوس',            nameEn: 'Uranus',           rAU: 19.18916464, a: 26.44, e: 0.04725744, period: 84.059, radius: 1.11, color: '#8CC4CF', tilt: '97.77°', light: '159:35', incl: 0.77263783, meanLong: 313.23810451, longPeri: 170.9542763, longNode: 74.01692503, descFa: 'غول یخی که تقریباً به‌صورت افقی در مدار خود می‌غلتد.', descEn: 'Ice giant rolling nearly sideways on its orbital plane.' },
+    { id: 'neptune', nameFa: 'نپتون',              nameEn: 'Neptune',          rAU: 30.06992276, a: 30.94, e: 0.00859048, period: 164.8916, radius: 1.10, color: '#6E95BA', tilt: '28.32°', light: '250:05', incl: 1.77004347, meanLong: -55.12002969, longPeri: 44.96476227, longNode: 131.78422574, descFa: 'دورترین سیاره اصلی با تندبادهای مافوق‌صوت ۲۱۰۰ کیلومتری.', descEn: 'Outer sapphire sentinel driven by supersonic 2,100 km/h methane winds.' }
   ];
 
-  // Vis-viva velocity in km/s using GM☉ = 132712440018 km³/s²
+  // Vis-viva velocity in km/s: v = sqrt(GM(2/r - 1/a)), GM_sun based,
+  // normalised so a circular 1 AU orbit gives 29.7847 km/s.
   function visVivaKmS(rAU, aAU) {
     if (aAU <= 0 || rAU <= 0) return 0;
     return 29.7847 * Math.sqrt(Math.max(0.01, (2 / rAU) - (1 / aAU)));
   }
 
+  // ---- Keplerian motion (all three laws, solved - not faked) ----
+  // Law III: mean motion n = a^-1.5 (Earth = 1), so period P = a^1.5 years.
+  // Law II:  mean anomaly M advances uniformly; eccentric anomaly E solves
+  //          Kepler's equation M = E - e*sinE (Newton iteration), so the
+  //          body genuinely speeds up at perihelion and slows at aphelion.
+  // Law I:   position on the ellipse with the Sun at the focus,
+  //          x' = a(cosE - e), y' = a*sqrt(1-e^2)*sinE, then rotated by
+  //          argument of perihelion, inclination and node (JPL formulae).
+  const DEG = Math.PI / 180;
+  function solveKeplerE(M, e) {
+    let m = ((M + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    let E = m + e * Math.sin(m);
+    for (let i = 0; i < 6; i++) {
+      E -= (E - e * Math.sin(E) - m) / (1 - e * Math.cos(E));
+    }
+    return E;
+  }
+  // Display-space point for eccentric anomaly E (Three.js coords: y = ecliptic north)
+  function keplerPoint(b, E) {
+    const xp = b.a * (Math.cos(E) - b.e);
+    const yp = b.a * Math.sqrt(1 - b.e * b.e) * Math.sin(E);
+    const w = (b.longPeri - b.longNode) * DEG;   // argument of perihelion
+    const Om = b.longNode * DEG;                 // longitude of ascending node
+    const I = b.incl * DEG;                      // inclination to ecliptic
+    const cw = Math.cos(w), sw = Math.sin(w), cO = Math.cos(Om), sO = Math.sin(Om), cI = Math.cos(I), sI = Math.sin(I);
+    const xe = (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp;
+    const ye = (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp;
+    const ze = (sw * sI) * xp + (cw * sI) * yp;
+    return { x: xe, y: ze, z: -ye };
+  }
+  function keplerStateAtM(b, M) {
+    const E = solveKeplerE(M, b.e);
+    const pt = keplerPoint(b, E);
+    return { ...pt, E, M, rAU: b.rAU * (1 - b.e * Math.cos(E)) };
+  }
+  // earthAdvance = Earth's mean-anomaly advance [rad] since J2000 epoch;
+  // each body advances by n = a^-1.5 times that (Kepler III).
+  function keplerState(b, earthAdvance) {
+    const M0 = (b.meanLong - b.longPeri) * DEG;
+    return keplerStateAtM(b, M0 + earthAdvance * Math.pow(b.rAU / 1.00000261, -1.5)); // n relative to Earth
+  }
+  function fmtLightTime(rAU) {
+    const sec = Math.round(rAU * 499.004783836); // 1 AU / c in seconds
+    return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  }
+  function fmtPeriod(p) {
+    return p < 1 ? Math.round(p * 365.256) + ' d' : p.toFixed(p < 10 ? 2 : 1) + ' yr';
+  }
+
   let sunState = { cutaway: 0.48, photonSpeed: 1.0 };
-  let orreryState = { playing: true, speed: 0.9, selectedId: 'jwst', angle: 0.4 };
+  let orreryState = { playing: true, speed: 0.9, selectedId: 'jwst', angle: 0 }; // angle = Earth mean-anomaly advance since J2000
   let lcState = { released: false, elapsedSec: 0, waveR: 0, hit: { mercury: false, venus: false, earth: false, mars: false } };
   let camState = { yaw: 0.55, pitch: 0.42, targetYaw: 0.55, targetPitch: 0.42, dist: 24, targetDist: 24 };
+  let orreryHudTick = 0;
 
   // orbitR proportional to real light-travel time (AU ratios 0.387/0.723/1/1.524)
   const LC_TARGETS = [
@@ -2782,14 +2840,20 @@
       `;
     } else if (state.scene === 'orrery') {
       const b = SOLAR_BODIES.find(x => x.id === orreryState.selectedId) || SOLAR_BODIES[4];
-      const v = b.a > 0 ? visVivaKmS(b.rAU, b.rAU).toFixed(2) + ' km/s' : '0.00 km/s';
+      // Instantaneous heliocentric distance from the solved Kepler state;
+      // JWST rides at Sun-Earth L2 (~1.010 AU), not on a Kepler ellipse.
+      const st = b.id === 'jwst' ? null : keplerState(b, orreryState.angle);
+      const rNow = st ? st.rAU : b.rAU;
+      const v = b.rAU > 0 ? visVivaKmS(rNow, b.rAU).toFixed(2) + ' km/s' : '0.00 km/s';
       eyebrow.textContent = b.id === 'jwst' ? 'LAGRANGE L2 TELEMETRY' : 'NASA KEPLERIAN TELEMETRY';
       title.textContent = isFa ? b.nameFa : b.nameEn;
       desc.textContent = isFa ? b.descFa : b.descEn;
       stats.innerHTML = `
-        <div class="obs-stat"><span>${isFa ? 'فاصله r' : 'Distance r'}</span><strong>${b.rAU ? b.rAU.toFixed(3) + ' AU' : '0 AU'}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'فاصله r' : 'Distance r'}</span><strong>${rNow ? rNow.toFixed(3) + ' AU' : '0 AU'}</strong></div>
         <div class="obs-stat"><span>vis-viva v</span><strong>${v}</strong></div>
-        <div class="obs-stat"><span>${isFa ? 'زمان نور' : 'Light Time'}</span><strong>${b.light}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'دوره مداری' : 'Period'}</span><strong>${b.period ? fmtPeriod(b.period) : '—'}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'خروج از مرکز' : 'Eccentricity'}</span><strong>${b.e ? b.e.toFixed(4) : '0'}</strong></div>
+        <div class="obs-stat"><span>${isFa ? 'زمان نور' : 'Light Time'}</span><strong>${fmtLightTime(rNow)}</strong></div>
         <div class="obs-stat"><span>${isFa ? 'انحراف' : 'Axial Tilt'}</span><strong>${b.tilt}</strong></div>
       `;
     } else {
@@ -2865,7 +2929,7 @@
       document.getElementById('ctrl-lightcone').classList.toggle('hidden', state.scene !== 'lightcone');
 
       if (state.scene === 'sun') { camState.targetDist = 11.5; camState.targetPitch = 0.28; }
-      else if (state.scene === 'orrery') { camState.targetDist = 30; camState.targetPitch = 0.56; }
+      else if (state.scene === 'orrery') { camState.targetDist = 48; camState.targetPitch = 0.60; } // whole system to Neptune fits
       else { camState.targetDist = 26; camState.targetPitch = 0.62; }
 
       if (threeReady && switchThreeScene) switchThreeScene(state.scene);
@@ -2909,8 +2973,8 @@
   });
   document.getElementById('zoom-reset').addEventListener('click', () => {
     camState.targetYaw = 0.55;
-    camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.56 : 0.62;
-    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? 30 : 26;
+    camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.60 : 0.62;
+    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? 48 : 26;
   });
 
   /* -------------------------------------------------------------
@@ -3193,71 +3257,347 @@
     scene.add(sunGroup);
 
     // ---- Scene B: 3D Keplerian Orrery + JWST @ L2 ----
+    // Calculations first (see keplerState): JPL J2000 elements, Kepler I/II/III
+    // solved per frame, real inclinations/nodes/perihelia. Graphics second:
+    // shader Sun + corona, procedural planet surfaces with a true Sun-facing
+    // terminator, banded giants, Cassini-gap rings, Keplerian asteroid belt,
+    // analytic fading trails, labels, JWST halo orbit around L2.
     const orreryGroup = new THREE.Group();
-    const orrerySun = new THREE.Mesh(new THREE.SphereGeometry(2.1, 40, 32), new THREE.MeshBasicMaterial({ color: 0xF2B864 }));
-    orreryGroup.add(orrerySun);
+    const orreryUniforms = { uTime: { value: 0 } };
 
-    // Asteroid belt between Mars & Jupiter
-    const abCount = 900;
+    // Granulated shader Sun (same family as the cutaway/relativity scenes)
+    const orrerySun = new THREE.Mesh(new THREE.SphereGeometry(2.05, 128, 96), new THREE.ShaderMaterial({
+      uniforms: orreryUniforms,
+      vertexShader: `varying vec3 vN; varying vec3 vP; varying vec3 vView;
+        void main(){ vP = position; vec4 mv = modelViewMatrix * vec4(position,1.0);
+          vN = normalize(normalMatrix * normal); vView = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uTime; varying vec3 vN; varying vec3 vP; varying vec3 vView;
+        ${NOISE_GLSL}
+        void main(){
+          vec3 dir = normalize(vP);
+          vec3 warp = vec3(fbm(dir*2.2 + uTime*0.04), fbm(dir*2.2 + vec3(5.2,1.3,2.8)), fbm(dir*2.2 + vec3(1.7,9.2,3.1)));
+          float gran = noise(dir*52.0 + warp*7.0 + uTime*0.22);
+          float gran2 = noise(dir*104.0 - uTime*0.35);
+          float cells = smoothstep(0.3,0.72,gran)*0.75 + smoothstep(0.4,0.8,gran2)*0.25;
+          float heat = clamp(fbm(dir*3.4 + warp*1.5)*0.72 + cells*0.42, 0.0, 1.12);
+          vec3 col = mix(vec3(0.55,0.17,0.02), vec3(0.97,0.44,0.07), smoothstep(0.08,0.52,heat));
+          col = mix(col, vec3(1.0,0.77,0.33), smoothstep(0.52,0.82,heat));
+          col = mix(col, vec3(1.0,0.96,0.82), smoothstep(0.84,1.08,heat));
+          float spot = smoothstep(0.68,0.76,fbm(dir*5.5 + vec3(3.1,8.4,1.9)));
+          col = mix(col, vec3(0.20,0.07,0.03), spot*0.8);
+          float mu = clamp(dot(normalize(vN), normalize(vView)), 0.0, 1.0);
+          col *= 0.34 + 0.66*pow(mu,0.65);                       // limb darkening
+          col += vec3(1.0,0.42,0.10) * pow(1.0-mu,3.0) * 0.85;   // chromosphere rim
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    }));
+    orreryGroup.add(orrerySun);
+    const orreryGlowCanvas = document.createElement('canvas');
+    orreryGlowCanvas.width = orreryGlowCanvas.height = 256;
+    const ogx = orreryGlowCanvas.getContext('2d');
+    const ograd = ogx.createRadialGradient(128,128,0,128,128,128);
+    ograd.addColorStop(0,'rgba(255,216,144,0.80)');
+    ograd.addColorStop(0.32,'rgba(242,154,64,0.30)');
+    ograd.addColorStop(1,'rgba(242,124,44,0)');
+    ogx.fillStyle = ograd; ogx.fillRect(0,0,256,256);
+    const orreryGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(orreryGlowCanvas), blending: THREE.AdditiveBlending,
+      depthWrite: false, transparent: true }));
+    orreryGlow.scale.setScalar(9.5);
+    orreryGroup.add(orreryGlow);
+
+    // Main asteroid belt: real belt spans ~2.2-3.2 AU; every particle is a
+    // Keplerian orbit (own a, e, inclination, node) advancing at n = a^-1.5.
+    const abCount = 1500;
     const abPos = new Float32Array(abCount * 3);
+    const abCol = new Float32Array(abCount * 3);
+    const abData = [];
+    const abTint = new THREE.Color();
     for (let i = 0; i < abCount; i++) {
-      const a = 14.6 + Math.random() * 1.65;
-      const th = Math.random() * Math.PI * 2;
-      abPos[i * 3] = Math.cos(th) * a;
-      abPos[i * 3 + 1] = (Math.random() - 0.5) * 0.45;
-      abPos[i * 3 + 2] = Math.sin(th) * a;
+      const aAU = 2.2 + Math.pow(Math.random(), 0.8) * 1.0;      // 2.2-3.2 AU
+      abData.push({
+        aAU, a: 9.4 * Math.pow(aAU, 0.35),                        // same display scale
+        e: Math.random() * 0.16, incl: (Math.random() - 0.5) * 14,
+        meanLong: Math.random() * 360, longPeri: Math.random() * 360,
+        longNode: Math.random() * 360, M: Math.random() * Math.PI * 2
+      });
+      abTint.setHSL(0.09 + Math.random() * 0.04, 0.18 + Math.random() * 0.2, 0.42 + Math.random() * 0.3);
+      abCol[i*3] = abTint.r; abCol[i*3+1] = abTint.g; abCol[i*3+2] = abTint.b;
     }
     const abGeo = new THREE.BufferGeometry();
     abGeo.setAttribute('position', new THREE.BufferAttribute(abPos, 3));
-    orreryGroup.add(new THREE.Points(abGeo, new THREE.PointsMaterial({ color: 0x9C9286, size: 0.14, transparent: true, opacity: 0.55 })));
+    abGeo.setAttribute('color', new THREE.BufferAttribute(abCol, 3));
+    const asteroidBelt = new THREE.Points(abGeo, new THREE.PointsMaterial({
+      size: 0.10, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }));
+    asteroidBelt.frustumCulled = false;
+    orreryGroup.add(asteroidBelt);
+    function updateAsteroidBelt(advanceDelta) {
+      for (let i = 0; i < abCount; i++) {
+        const d = abData[i];
+        if (advanceDelta) d.M += advanceDelta * Math.pow(d.aAU, -1.5);
+        const pt = keplerPoint(d, solveKeplerE(d.M, d.e));
+        abPos[i*3] = pt.x; abPos[i*3+1] = pt.y; abPos[i*3+2] = pt.z;
+      }
+      abGeo.attributes.position.needsUpdate = true;
+    }
+    updateAsteroidBelt(0);
+
+    // Procedural planet surfaces. Kinds: 0 rocky, 1 Earth-like, 2 banded giant,
+    // 3 ice giant. Lighting is a true terminator: diffuse from the Sun at the
+    // origin, so the night side always faces away from the Sun.
+    const PLANET_ART = {
+      mercury: { kind: 0, a: '#8d8175', b: '#c9bda9', atmo: null,       spin: 0.05 },
+      venus:   { kind: 2, a: '#c8a468', b: '#eed9ac', atmo: '#e8c98c',  spin: -0.03 },
+      earth:   { kind: 1, a: '#1d5f9e', b: '#3f8f5f', atmo: '#5ea8e8',  spin: 0.55 },
+      mars:    { kind: 0, a: '#9c4a2d', b: '#d98a5f', atmo: '#e0a37c',  spin: 0.53 },
+      jupiter: { kind: 2, a: '#b08a5e', b: '#ecd9b8', atmo: '#e8cf9f',  spin: 1.25 },
+      saturn:  { kind: 2, a: '#bfa87e', b: '#f0e2c0', atmo: '#e8d9ae',  spin: 1.15 },
+      uranus:  { kind: 3, a: '#6fb3c4', b: '#c4ecec', atmo: '#9fd8e0',  spin: -0.8 },
+      neptune: { kind: 3, a: '#33549e', b: '#7fa8e8', atmo: '#7fa8e8',  spin: 0.85 }
+    };
+    function planetMaterial(art, seed) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: orreryUniforms.uTime,
+          uColA: { value: new THREE.Color(art.a) },
+          uColB: { value: new THREE.Color(art.b) },
+          uKind: { value: art.kind }, uSeed: { value: seed }
+        },
+        vertexShader: `varying vec3 vLocal; varying vec3 vNormW; varying vec3 vPosW;
+          void main(){ vLocal = position;
+            vec4 wp = modelMatrix * vec4(position,1.0); vPosW = wp.xyz;
+            vNormW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform float uTime; uniform vec3 uColA; uniform vec3 uColB;
+          uniform float uKind; uniform float uSeed;
+          varying vec3 vLocal; varying vec3 vNormW; varying vec3 vPosW;
+          ${NOISE_GLSL}
+          void main(){
+            vec3 dir = normalize(vLocal);
+            float lat = dir.y;
+            vec3 surf;
+            if (uKind < 0.5) {                       // rocky: cratered noise + maria
+              float n = fbm(dir*7.0 + uSeed);
+              float craters = smoothstep(0.62,0.78,noise(dir*26.0 + uSeed*2.0));
+              surf = mix(uColA, uColB, smoothstep(0.25,0.8,n));
+              surf *= 1.0 - craters*0.35;
+              surf = mix(surf, vec3(0.96,0.94,0.90), smoothstep(0.86,0.98,abs(lat))*0.55);
+            } else if (uKind < 1.5) {                // Earth: oceans, continents, ice, clouds
+              float land = fbm(dir*3.1 + uSeed);
+              float coast = smoothstep(0.50,0.545,land);
+              vec3 ocean = mix(vec3(0.03,0.16,0.38), uColA, fbm(dir*9.0)*0.7);
+              vec3 terra = mix(uColB, vec3(0.76,0.66,0.42), smoothstep(0.55,0.85,fbm(dir*6.0+4.0)));
+              surf = mix(ocean, terra, coast);
+              surf = mix(surf, vec3(0.97,0.98,1.0), smoothstep(0.80,0.93,abs(lat)+fbm(dir*8.0)*0.08));
+              float clouds = smoothstep(0.55,0.8,fbm(dir*5.5 + vec3(uTime*0.015,0.0,uSeed)));
+              surf = mix(surf, vec3(1.0), clouds*0.55);
+            } else if (uKind < 2.5) {                // banded giant / Venus cloud decks
+              float turb = fbm(dir*4.5 + uSeed + vec3(0.0,0.0,uTime*0.01));
+              float bands = sin(lat*16.0 + turb*5.0 + uSeed) * 0.5 + 0.5;
+              surf = mix(uColA, uColB, smoothstep(0.15,0.85,bands));
+              surf *= 0.92 + 0.16*fbm(dir*13.0 - uSeed);
+              float spot = smoothstep(0.24,0.05,length(dir - normalize(vec3(0.55,-0.34,0.76))));
+              surf = mix(surf, vec3(0.78,0.36,0.20), spot*step(10.0,uSeed)*0.75); // Great Red Spot (Jupiter seed)
+            } else {                                 // ice giant: smooth, faint bands, streaks
+              float bands = sin(lat*9.0 + fbm(dir*3.0+uSeed)*2.5) * 0.5 + 0.5;
+              surf = mix(uColA, uColB, 0.35 + 0.4*bands);
+              float streak = smoothstep(0.68,0.9,fbm(vec3(dir.x*2.0, dir.y*14.0, dir.z*2.0)+uSeed));
+              surf = mix(surf, vec3(0.95,0.98,1.0), streak*0.35);
+              float dark = smoothstep(0.30,0.08,length(dir - normalize(vec3(-0.4,0.42,0.81))));
+              surf = mix(surf, uColA*0.45, dark*0.6);
+            }
+            vec3 nrm = normalize(vNormW);
+            vec3 sunDir = normalize(-vPosW);         // Sun sits at the origin
+            float diff = clamp(dot(nrm, sunDir), 0.0, 1.0);
+            vec3 col = surf * (0.10 + 1.05*pow(diff, 0.85));   // terminator + faint night side
+            vec3 viewDir = normalize(cameraPosition - vPosW);
+            float fres = pow(1.0 - abs(dot(nrm, viewDir)), 3.0);
+            col += uColB * fres * diff * 0.35;                 // sunlit limb haze
+            gl_FragColor = vec4(col, 1.0);
+          }`
+      });
+    }
+    function atmosphereShell(radius, colorHex, strength) {
+      return new THREE.Mesh(new THREE.SphereGeometry(radius * 1.16, 64, 48), new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+        uniforms: { uColor: { value: new THREE.Color(colorHex) }, uStrength: { value: strength } },
+        vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `uniform vec3 uColor; uniform float uStrength; varying vec3 vN;
+          void main(){ float f = pow(clamp(0.72 - dot(vN, vec3(0.0,0.0,1.0)), 0.0, 1.0), 2.6);
+            gl_FragColor = vec4(uColor, clamp(f,0.0,1.0) * uStrength); }`
+      }));
+    }
+    function makeLabel(text, scale) {
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 72;
+      const cx2 = cv.getContext('2d');
+      cx2.font = '600 34px "DM Mono", monospace'; cx2.textAlign = 'center';
+      cx2.shadowColor = 'rgba(0,0,0,0.85)'; cx2.shadowBlur = 8;
+      cx2.fillStyle = 'rgba(242,237,228,0.94)';
+      cx2.fillText(text, 160, 46);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      sp.scale.set(scale, scale * 0.225, 1);
+      return sp;
+    }
+    // Analytic fading trail: last 16% of the orbit behind the body, sampled
+    // from the same Kepler solution (so it hugs the true ellipse).
+    function makeTrail(colorHex, segments) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segments * 3), 3));
+      const cols = new Float32Array(segments * 3);
+      const c = new THREE.Color(colorHex);
+      for (let i = 0; i < segments; i++) {
+        const f = Math.pow(i / (segments - 1), 1.7);   // 0 at tail -> 1 at body
+        cols[i*3] = c.r * f; cols[i*3+1] = c.g * f; cols[i*3+2] = c.b * f;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+        vertexColors: true, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+      line.frustumCulled = false;
+      return line;
+    }
 
     const planetMeshes = {};
+    const orreryTrails = {};
     let earthMoonMesh = null;
-    SOLAR_BODIES.forEach(b => {
+    let earthMoonOrbit = null;
+    let jwstHaloLine = null;
+    SOLAR_BODIES.forEach((b, idx) => {
       if (b.id === 'sun') return;
-      // Eccentric orbit line
-      const pts = [];
-      const bSemi = b.a * Math.sqrt(1 - b.e * b.e);
-      const focusShift = b.a * b.e;
-      for (let i = 0; i <= 120; i++) {
-        const th = (i / 120) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(th) * b.a - focusShift, 0, Math.sin(th) * bSemi));
+      if (b.id !== 'jwst') {
+        // Orbit ellipse from the Kepler elements; brightness peaks at
+        // perihelion so eccentricity is visible, not just drawn.
+        const seg = 320, pts = [], cols = [];
+        const base = new THREE.Color(b.color);
+        for (let i = 0; i <= seg; i++) {
+          const E = (i / seg) * Math.PI * 2;
+          const pt = keplerPoint(b, E);
+          pts.push(new THREE.Vector3(pt.x, pt.y, pt.z));
+          const rFrac = 1 - b.e * Math.cos(E);              // r/a
+          const glow = 0.30 + 0.70 * Math.pow((1 + b.e - rFrac) / (2 * b.e + 0.001), 1.5);
+          const cc = base.clone().multiplyScalar(Math.min(1, glow));
+          cols.push(cc.r, cc.g, cc.b);
+        }
+        const orbitGeo = new THREE.BufferGeometry().setFromPoints(pts);
+        orbitGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        orreryGroup.add(new THREE.Line(orbitGeo, new THREE.LineBasicMaterial({
+          vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false })));
+        // Perihelion marker (E = 0, closest approach to the Sun focus)
+        const peri = keplerPoint(b, 0);
+        const periMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0),
+          new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.9 }));
+        periMark.position.set(peri.x, peri.y, peri.z);
+        orreryGroup.add(periMark);
+        const trail = makeTrail(b.color, 72);
+        orreryGroup.add(trail);
+        orreryTrails[b.id] = trail;
       }
-      const lineMat = new THREE.LineBasicMaterial({
-        color: b.id === 'jwst' ? 0xF0C76B : 0xFFFFFF,
-        transparent: true,
-        opacity: b.id === 'jwst' ? 0.42 : 0.16
-      });
-      orreryGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
 
       if (b.id === 'jwst') {
-        const jwst = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xF5D076 }));
-        const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.50, 24), new THREE.MeshBasicMaterial({ color: 0xF5D076, side: THREE.DoubleSide, transparent: true, opacity: 0.65 }));
-        halo.rotation.x = Math.PI / 2;
-        jwst.add(halo);
+        // JWST: gold hexagonal sunshield + segmented mirror + bus. It does NOT
+        // fly a Kepler ellipse; it halo-orbits Sun-Earth L2 (~1.5M km anti-
+        // sunward, ~6-month period) while circling the Sun with Earth.
+        const jwst = new THREE.Group();
+        const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.045, 6),
+          new THREE.MeshStandardMaterial({ color: 0xE8B45A, roughness: 0.35, metalness: 0.75, emissive: 0x6a4a10, emissiveIntensity: 0.35 }));
+        shield.rotation.x = Math.PI / 2;
+        jwst.add(shield);
+        const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.05, 6),
+          new THREE.MeshStandardMaterial({ color: 0xF5D076, roughness: 0.18, metalness: 0.9, emissive: 0x8a6414, emissiveIntensity: 0.5 }));
+        mirror.rotation.x = Math.PI / 2; mirror.position.z = -0.16;
+        jwst.add(mirror);
+        const bus = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.26),
+          new THREE.MeshStandardMaterial({ color: 0xC8CED4, roughness: 0.5, metalness: 0.6 }));
+        bus.position.z = -0.05;
+        jwst.add(bus);
+        const jLabel = makeLabel('JWST @ L2', 3.4);
+        jLabel.position.y = 0.85;
+        jwst.add(jLabel);
         jwst.userData = { bodyId: 'jwst' };
         orreryGroup.add(jwst);
-        planetMeshes.jwst = { mesh: jwst, data: b };
+        planetMeshes.jwst = { mesh: jwst, data: b, spinMesh: null };
+        jwstHaloLine = makeTrail('#F0C76B', 96);
+        jwstHaloLine.material.opacity = 0.55;
+        orreryGroup.add(jwstHaloLine);
       } else {
-        const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(b.color), roughness: 0.58, metalness: 0.12 });
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 32, 24), mat);
+        const art = PLANET_ART[b.id];
+        const grp = new THREE.Group();
+        grp.userData = { bodyId: b.id };
+        const tiltGrp = new THREE.Group();
+        tiltGrp.rotation.z = parseFloat(b.tilt) * DEG;   // true axial tilt
+        grp.add(tiltGrp);
+        const seed = b.id === 'jupiter' ? 17.3 : idx * 3.7 + 1.3;
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(b.radius, 72, 54), planetMaterial(art, seed));
         mesh.userData = { bodyId: b.id };
+        tiltGrp.add(mesh);
+        if (art.atmo) grp.add(atmosphereShell(b.radius, art.atmo, b.id === 'earth' ? 0.95 : 0.6));
+        if (b.id === 'saturn' || b.id === 'uranus') {
+          // Multi-band rings with a real Cassini-style gap, lit by ring radius
+          const inner = b.radius * 1.35, outer = b.radius * (b.id === 'saturn' ? 2.35 : 1.95);
+          const ringGeo = new THREE.RingGeometry(inner, outer, 180, 1);
+          const posA = ringGeo.attributes.position;
+          const uvA = ringGeo.attributes.uv;
+          for (let i = 0; i < posA.count; i++) {
+            const rr = Math.hypot(posA.getX(i), posA.getY(i));
+            uvA.setXY(i, (rr - inner) / (outer - inner), 0.5);
+          }
+          const rings = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({
+            transparent: true, depthWrite: false, side: THREE.DoubleSide,
+            uniforms: { uSaturn: { value: b.id === 'saturn' ? 1 : 0 } },
+            vertexShader: `varying vec2 vUv; varying vec3 vPosW;
+              void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vPosW = wp.xyz;
+                gl_Position = projectionMatrix * viewMatrix * wp; }`,
+            fragmentShader: `uniform float uSaturn; varying vec2 vUv; varying vec3 vPosW;
+              void main(){
+                float t = vUv.x;
+                float bands = 0.55 + 0.45*sin(t*90.0) * sin(t*23.0+1.7);
+                float cassini = smoothstep(0.015,0.05,abs(t-0.62));       // Cassini division
+                float encke = smoothstep(0.008,0.03,abs(t-0.86));
+                float alpha = mix(0.16, 0.85, bands) * cassini * encke;
+                alpha *= smoothstep(0.0,0.08,t) * smoothstep(1.0,0.92,t);
+                if (uSaturn < 0.5) alpha *= 0.35;                          // Uranus: faint narrow rings
+                vec3 col = mix(vec3(0.72,0.64,0.50), vec3(0.95,0.89,0.76), bands);
+                float sunFace = 0.55 + 0.45*clamp(dot(normalize(vPosW), vec3(0.0,1.0,0.0)),0.0,1.0);
+                gl_FragColor = vec4(col * sunFace, alpha);
+              }`
+          }));
+          rings.rotation.x = Math.PI / 2;   // ring plane = equatorial plane of tilted group
+          tiltGrp.add(rings);
+        }
+        const label = makeLabel(b.nameEn.split(' ')[0].toUpperCase(), Math.max(3.4, b.radius * 3.2));
+        label.position.y = b.radius + 0.62;
+        grp.add(label);
+        orreryGroup.add(grp);
+        planetMeshes[b.id] = { mesh: grp, data: b, spinMesh: mesh, spin: art.spin };
 
         if (b.id === 'earth') {
-          const atmo = new THREE.Mesh(new THREE.SphereGeometry(b.radius * 1.18, 28, 20), new THREE.MeshBasicMaterial({ color: 0x6BB6F0, transparent: true, opacity: 0.22, side: THREE.BackSide }));
-          mesh.add(atmo);
-          earthMoonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshStandardMaterial({ color: 0xC8CED4 }));
-          orreryGroup.add(earthMoonMesh);
+          // Moon: sidereal period 27.321661 d => 13.3687 laps per Earth year;
+          // orbit inclined 5.14 deg to the ecliptic (distance exaggerated).
+          earthMoonOrbit = new THREE.Group();
+          const mPts = [];
+          for (let i = 0; i <= 96; i++) {
+            const t = i / 96 * Math.PI * 2;
+            mPts.push(new THREE.Vector3(Math.cos(t) * 1.05, Math.sin(t) * Math.sin(5.14 * DEG) * 1.05, Math.sin(t) * Math.cos(5.14 * DEG) * 1.05));
+          }
+          earthMoonOrbit.add(new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(mPts),
+            new THREE.LineBasicMaterial({ color: 0xC8CED4, transparent: true, opacity: 0.35, depthWrite: false })));
+          earthMoonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.17, 40, 30),
+            planetMaterial({ kind: 0, a: '#7d838a', b: '#d4d9de' }, 9.1));
+          earthMoonOrbit.add(earthMoonMesh);
+          orreryGroup.add(earthMoonOrbit);
         }
-        if (b.id === 'saturn') {
-          const rings = new THREE.Mesh(new THREE.RingGeometry(b.radius * 1.38, b.radius * 2.45, 64), new THREE.MeshBasicMaterial({ color: 0xD2C4A5, side: THREE.DoubleSide, transparent: true, opacity: 0.62 }));
-          rings.rotation.x = Math.PI / 2 - 0.44;
-          mesh.add(rings);
-        }
-        orreryGroup.add(mesh);
-        planetMeshes[b.id] = { mesh, data: b };
       }
     });
+    // Pulsing selection ring that follows the chosen body
+    const orrerySelRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 72),
+      new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.85,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    orrerySelRing.rotation.x = -Math.PI / 2;
+    orreryGroup.add(orrerySelRing);
     orreryGroup.visible = false;
     scene.add(orreryGroup);
 
@@ -3469,9 +3809,9 @@
       lcGroup.visible = name === 'lightcone';
     };
     switchThreeScene(state.scene);
-    camState.targetDist = 11.5;
-    camState.dist = 11.5;
-    camState.targetPitch = 0.28;
+    camState.targetDist = state.scene === 'sun' ? 11.5 : state.scene === 'orrery' ? 48 : 26;
+    camState.dist = camState.targetDist;
+    camState.targetPitch = state.scene === 'sun' ? 0.28 : state.scene === 'orrery' ? 0.60 : 0.62;
 
     const resizeObs = new ResizeObserver(() => {
       const nw = mount.clientWidth || 960;
@@ -3517,31 +3857,87 @@
         phGeo.attributes.position.needsUpdate = true;
       }
 
-      // Update Orrery
+      // Update Orrery (Kepler-solved positions; angle = Earth mean anomaly)
       if (state.scene === 'orrery') {
-        if (orreryState.playing) orreryState.angle += dt * 0.35 * orreryState.speed;
+        orreryUniforms.uTime.value += dt;
+        const advanceDelta = orreryState.playing ? dt * 0.35 * orreryState.speed : 0;
+        orreryState.angle += advanceDelta;
+        orrerySun.rotation.y += dt * 0.03;
+        orreryGlow.scale.setScalar(9.5 + Math.sin(orreryUniforms.uTime.value * 1.6) * 0.35);
+        if (advanceDelta) updateAsteroidBelt(advanceDelta);
         let earthPos = null;
         Object.entries(planetMeshes).forEach(([id, entry]) => {
           if (id === 'jwst') return;
           const b = entry.data;
-          const th = orreryState.angle * b.speed;
-          const bSemi = b.a * Math.sqrt(1 - b.e * b.e);
-          const x = Math.cos(th) * b.a - b.a * b.e;
-          const z = Math.sin(th) * bSemi;
-          entry.mesh.position.set(x, 0, z);
-          if (id === 'earth') {
-            earthPos = { x, z, th };
-            if (earthMoonMesh) {
-              earthMoonMesh.position.set(x + Math.cos(orreryState.angle * 6) * 1.15, 0.14, z + Math.sin(orreryState.angle * 6) * 1.15);
+          const st = keplerState(b, orreryState.angle);
+          entry.mesh.position.set(st.x, st.y, st.z);
+          if (entry.spinMesh && orreryState.playing) entry.spinMesh.rotation.y += dt * entry.spin * orreryState.speed;
+          if (id === 'earth') earthPos = st;
+          // Analytic trail over the last 16% of this body's own orbit
+          const trail = orreryTrails[id];
+          if (trail) {
+            const arr = trail.geometry.attributes.position.array;
+            const seg = arr.length / 3;
+            for (let i = 0; i < seg; i++) {
+              const back = (1 - i / (seg - 1)) * Math.PI * 2 * 0.16;
+              const tp = keplerStateAtM(b, st.M - back);
+              arr[i*3] = tp.x; arr[i*3+1] = tp.y; arr[i*3+2] = tp.z;
             }
+            trail.geometry.attributes.position.needsUpdate = true;
           }
         });
-        // Anchor JWST strictly at L2 between Earth & Mars along the anti-sunward vector!
-        if (earthPos && planetMeshes.jwst) {
-          const len = Math.sqrt(earthPos.x * earthPos.x + earthPos.z * earthPos.z) || 1;
-          planetMeshes.jwst.mesh.position.set(earthPos.x + (earthPos.x / len) * 1.25, 0.08, earthPos.z + (earthPos.z / len) * 1.25);
-          planetMeshes.jwst.mesh.rotation.y += dt * 0.9;
+        // Moon around Earth: 13.3687 sidereal laps per Earth year
+        if (earthPos && earthMoonOrbit && earthMoonMesh) {
+          earthMoonOrbit.position.set(earthPos.x, earthPos.y, earthPos.z);
+          const ma = orreryState.angle * 13.3687 + 1.1;
+          earthMoonMesh.position.set(
+            Math.cos(ma) * 1.05,
+            Math.sin(ma) * Math.sin(5.14 * DEG) * 1.05,
+            Math.sin(ma) * Math.cos(5.14 * DEG) * 1.05);
         }
+        // JWST halo orbit around Sun-Earth L2: L2 sits anti-sunward of Earth;
+        // the halo loop period is ~6 months (twice Earth's mean-anomaly rate).
+        // Display offset/amplitudes are exaggerated (true L2 offset is 0.010 AU).
+        if (earthPos && planetMeshes.jwst) {
+          const eLen = Math.hypot(earthPos.x, earthPos.y, earthPos.z) || 1;
+          const ux = earthPos.x / eLen, uy = earthPos.y / eLen, uz = earthPos.z / eLen;
+          // tangent = direction of Earth's orbital motion (approx, ecliptic)
+          let tx = -uz, ty = 0, tz = ux;
+          const tLen = Math.hypot(tx, ty, tz) || 1; tx /= tLen; tz /= tLen;
+          const l2x = earthPos.x + ux * 0.95, l2y = earthPos.y + uy * 0.95, l2z = earthPos.z + uz * 0.95;
+          const haloPos = (phase) => ({
+            x: l2x + ux * Math.cos(phase) * 0.34 + tx * Math.sin(phase) * 0.58,
+            y: l2y + uy * Math.cos(phase) * 0.34 + Math.sin(phase * 1.0 + 0.9) * 0.30,
+            z: l2z + uz * Math.cos(phase) * 0.34 + tz * Math.sin(phase) * 0.58
+          });
+          const phase = orreryState.angle * 2 + 0.7;
+          const hp = haloPos(phase);
+          planetMeshes.jwst.mesh.position.set(hp.x, hp.y, hp.z);
+          planetMeshes.jwst.mesh.lookAt(0, 0, 0);   // sunshield faces the Sun
+          if (jwstHaloLine) {
+            const arr = jwstHaloLine.geometry.attributes.position.array;
+            const seg = arr.length / 3;
+            for (let i = 0; i < seg; i++) {
+              const pp = haloPos(phase - (1 - i / (seg - 1)) * Math.PI * 2);
+              arr[i*3] = pp.x; arr[i*3+1] = pp.y; arr[i*3+2] = pp.z;
+            }
+            jwstHaloLine.geometry.attributes.position.needsUpdate = true;
+          }
+        }
+        // Selection ring follows the chosen body
+        const sel = planetMeshes[orreryState.selectedId];
+        if (sel) {
+          orrerySelRing.visible = true;
+          orrerySelRing.position.copy(sel.mesh.position);
+          const base = Math.max(0.75, sel.data.radius * 2.1);
+          orrerySelRing.scale.setScalar(base * (1 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.07));
+          orrerySelRing.material.opacity = 0.65 + Math.sin(orreryUniforms.uTime.value * 3.2) * 0.25;
+        } else {
+          orrerySelRing.visible = false;
+        }
+        // Live HUD telemetry (instantaneous r / vis-viva v / light time)
+        orreryHudTick = (orreryHudTick + 1) % 20;
+        if (orreryHudTick === 0) updateObsHud();
       }
 
       // Update Light Cone 8:20
@@ -3703,25 +4099,45 @@
           ctx.lineWidth = 1;
         }
       } else {
+        // 2D fallback: same Kepler solution, projected (x, z squashed, y lifted)
         if (orreryState.playing && state.scene === 'orrery') orreryState.angle += 0.006 * orreryState.speed;
         const sc = Math.min(w, h) * 0.0135 * zoom;
-        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+        const proj = (pt) => [cx + pt.x * sc, cy + pt.z * sc * 0.62 - pt.y * sc * 0.9];
+        const sg = ctx.createRadialGradient(cx, cy, 2, cx, cy, 30);
+        sg.addColorStop(0, '#FFF6DA'); sg.addColorStop(0.45, '#F2B864'); sg.addColorStop(1, 'rgba(224,163,88,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#F2B864'; ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+        let earthPt = null;
         SOLAR_BODIES.slice(1).forEach(b => {
           if (b.id === 'jwst') return;
-          const rx = b.a * sc * 1.1;
-          ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-          ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
-          const th = orreryState.angle * b.speed;
-          const px = cx + Math.cos(th) * rx;
-          const py = cy + Math.sin(th) * rx * 0.62;
-          ctx.fillStyle = b.color;
-          ctx.beginPath(); ctx.arc(px, py, Math.max(3.5, b.radius * 7), 0, Math.PI * 2); ctx.fill();
-          if (b.id === 'earth') {
-            const jx = cx + Math.cos(th) * (rx + 18);
-            const jy = cy + Math.sin(th) * (rx + 18) * 0.62;
-            ctx.fillStyle = '#F5D076'; ctx.beginPath(); ctx.arc(jx, jy, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+          ctx.beginPath();
+          for (let i = 0; i <= 128; i++) {
+            const [px, py] = proj(keplerPoint(b, i / 128 * Math.PI * 2));
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
+          ctx.stroke();
+          const st = keplerState(b, orreryState.angle);
+          if (b.id === 'earth') earthPt = st;
+          const [px, py] = proj(st);
+          ctx.fillStyle = b.color;
+          ctx.beginPath(); ctx.arc(px, py, Math.max(3, b.radius * 6.5), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(242,237,228,0.8)';
+          ctx.font = '10px "DM Mono", monospace';
+          ctx.fillText(b.nameEn.split(' ')[0].toUpperCase(), px + 8, py - 6);
         });
+        if (earthPt) {
+          const eLen = Math.hypot(earthPt.x, earthPt.z) || 1;
+          const jx = earthPt.x + earthPt.x / eLen * 0.95, jz = earthPt.z + earthPt.z / eLen * 0.95;
+          const [px, py] = proj({ x: jx, y: earthPt.y, z: jz });
+          ctx.fillStyle = '#F5D076';
+          ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillText('JWST @ L2', px + 8, py - 6);
+          const ma = orreryState.angle * 13.3687 + 1.1;
+          const [mx, my] = proj({ x: earthPt.x + Math.cos(ma) * 1.05, y: earthPt.y, z: earthPt.z + Math.sin(ma) * 1.05 });
+          ctx.fillStyle = '#C8CED4';
+          ctx.beginPath(); ctx.arc(mx, my, 2.6, 0, Math.PI * 2); ctx.fill();
+        }
       }
       requestAnimationFrame(draw);
     }

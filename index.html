@@ -2735,13 +2735,14 @@
   let lcState = { released: false, elapsedSec: 0, waveR: 0, hit: { mercury: false, venus: false, earth: false, mars: false } };
   let camState = { yaw: 0.55, pitch: 0.42, targetYaw: 0.55, targetPitch: 0.42, dist: 24, targetDist: 24 };
 
+  // orbitR proportional to real light-travel time (AU ratios 0.387/0.723/1/1.524)
   const LC_TARGETS = [
-    { id: 'mercury', sec: 193, orbitR: 4.5,  color: '#B7A99A', angle: 0.6 },
-    { id: 'venus',   sec: 361, orbitR: 7.4,  color: '#D8C39E', angle: 2.1 },
-    { id: 'earth',   sec: 499, orbitR: 10.6, color: '#5E9AC7', angle: -0.7 },
-    { id: 'mars',    sec: 760, orbitR: 14.2, color: '#C47B5B', angle: 3.4 }
+    { id: 'mercury', sec: 193, orbitR: 4.10,  color: '#B7A99A', angle: 0.6, size: 0.30 },
+    { id: 'venus',   sec: 361, orbitR: 7.67,  color: '#D8C39E', angle: 2.1, size: 0.44 },
+    { id: 'earth',   sec: 499, orbitR: 10.6,  color: '#5E9AC7', angle: -0.7, size: 0.46 },
+    { id: 'mars',    sec: 760, orbitR: 16.14, color: '#C47B5B', angle: 3.4, size: 0.37 }
   ];
-  let lcPlanets = LC_TARGETS.map(p => ({ ...p, x: 0, z: 0, vx: 0, vz: 0, freed: false, curAngle: p.angle }));
+  let lcPlanets = LC_TARGETS.map(p => ({ ...p, x: Math.cos(p.angle) * p.orbitR, z: Math.sin(p.angle) * p.orbitR, vx: 0, vz: 0, freed: false, curAngle: p.angle }));
 
   function resetLightCone() {
     lcState.released = false;
@@ -3261,37 +3262,180 @@
     scene.add(orreryGroup);
 
     // ---- Scene C: 3D Relativistic Light & Gravity Cone (8:20) ----
+    // Stunning + correct: spacetime stays curved OUTSIDE the causal wavefront
+    // and flattens INSIDE it; planets keep orbiting until the wave reaches
+    // them, then fly off tangentially (no faster-than-light gravity).
     const lcGroup = new THREE.Group();
-    // Curved spacetime grid
-    const gridPts = [];
-    for (let i = -16; i <= 16; i += 2) {
-      for (let j = -16; j < 16; j += 1) {
-        const r1 = Math.sqrt(i * i + j * j);
-        const r2 = Math.sqrt(i * i + (j + 1) * (j + 1));
-        gridPts.push(new THREE.Vector3(i, -4.5 / (1 + r1 * 0.28), j));
-        gridPts.push(new THREE.Vector3(i, -4.5 / (1 + r2 * 0.28), j + 1));
-        gridPts.push(new THREE.Vector3(j, -4.5 / (1 + r1 * 0.28), i));
-        gridPts.push(new THREE.Vector3(j + 1, -4.5 / (1 + r2 * 0.28), i));
+    const lcUniforms = { uTime: { value: 0 }, uWaveR: { value: -1 } };
+
+    // Dense spacetime grid with depth-graded vertex colours; vertices are
+    // re-curved every frame so the well flattens behind the wavefront.
+    const lcGridBase = [];
+    const lcGridCol = [];
+    const cDeep = new THREE.Color(0xE0A358), cMid = new THREE.Color(0x6E95BA), cFar = new THREE.Color(0x2C4A66);
+    function lcGridVertex(x, z) {
+      lcGridBase.push(x, z);
+      const r = Math.sqrt(x * x + z * z);
+      const c = r < 5 ? cDeep.clone().lerp(cMid, r / 5) : cMid.clone().lerp(cFar, Math.min(1, (r - 5) / 13));
+      lcGridCol.push(c.r, c.g, c.b);
+    }
+    for (let i = -18; i <= 18; i += 1.5) {
+      for (let j = -18; j < 18; j += 0.75) {
+        lcGridVertex(i, j); lcGridVertex(i, j + 0.75);
+        lcGridVertex(j, i); lcGridVertex(j + 0.75, i);
       }
     }
-    const lcGrid = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(gridPts), new THREE.LineBasicMaterial({ color: 0x6E95BA, transparent: true, opacity: 0.22 }));
+    const lcGridGeo = new THREE.BufferGeometry();
+    lcGridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lcGridBase.length / 2 * 3), 3));
+    lcGridGeo.setAttribute('color', new THREE.Float32BufferAttribute(lcGridCol, 3));
+    const lcGrid = new THREE.LineSegments(lcGridGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5 }));
     lcGroup.add(lcGrid);
+    function lcCurveY(x, z, waveR) {
+      const r = Math.sqrt(x * x + z * z);
+      let depth = -5.0 / (1 + Math.pow(r * 0.35, 1.4));
+      if (waveR >= 0) {
+        // Inside the causal front the well is gone; smooth rim at the front.
+        const t = Math.min(1, Math.max(0, (r - waveR) / 1.6 + 0.5));
+        depth *= t * t * (3 - 2 * t);
+      }
+      return depth;
+    }
+    function lcUpdateGrid(waveR) {
+      const arr = lcGridGeo.attributes.position.array;
+      for (let k = 0; k < lcGridBase.length / 2; k++) {
+        const x = lcGridBase[k * 2], z = lcGridBase[k * 2 + 1];
+        arr[k * 3] = x; arr[k * 3 + 1] = lcCurveY(x, z, waveR); arr[k * 3 + 2] = z;
+      }
+      lcGridGeo.attributes.position.needsUpdate = true;
+    }
+    lcUpdateGrid(-1);
 
-    const lcSun = new THREE.Mesh(new THREE.SphereGeometry(1.4, 32, 24), new THREE.MeshBasicMaterial({ color: 0xE8A955 }));
+    // Granulated shader Sun with limb darkening + additive corona glow sprite
+    const lcSun = new THREE.Mesh(new THREE.SphereGeometry(1.4, 96, 72), new THREE.ShaderMaterial({
+      uniforms: lcUniforms,
+      vertexShader: `varying vec3 vN; varying vec3 vP; varying vec3 vW;
+        void main(){ vN = normalize(normalMatrix * normal); vP = position;
+          vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform float uTime; varying vec3 vN; varying vec3 vP; varying vec3 vW;
+        float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+        float noise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+          return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+        float fbm(vec3 p){ float v=0.0,a=0.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=0.5; } return v; }
+        void main(){
+          vec3 dir = normalize(vP);
+          float gran = fbm(dir*14.0 + vec3(0.0, uTime*0.05, 0.0));
+          float cells = fbm(dir*34.0 - vec3(uTime*0.03));
+          float heat = clamp(gran*0.75 + cells*0.55, 0.0, 1.0);
+          vec3 col = mix(vec3(0.62,0.16,0.02), vec3(1.0,0.48,0.10), smoothstep(0.15,0.55,heat));
+          col = mix(col, vec3(1.0,0.82,0.42), smoothstep(0.55,0.85,heat));
+          col = mix(col, vec3(1.0,0.98,0.90), smoothstep(0.85,1.0,heat));
+          float mu = abs(normalize(vN).z);
+          col *= 0.45 + 0.55*pow(mu, 0.65);              // limb darkening
+          col += vec3(1.0,0.35,0.08) * pow(1.0-mu, 3.0) * 0.8; // chromosphere rim
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    }));
     lcGroup.add(lcSun);
+    const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 256;
+    const gctx = glowCanvas.getContext('2d');
+    const grad = gctx.createRadialGradient(128,128,0,128,128,128);
+    grad.addColorStop(0,'rgba(255,214,140,0.85)'); grad.addColorStop(0.35,'rgba(240,150,60,0.32)');
+    grad.addColorStop(1,'rgba(240,120,40,0)');
+    gctx.fillStyle = grad; gctx.fillRect(0,0,256,256);
+    const lcGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowCanvas), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    lcGlow.scale.setScalar(7.5);
+    lcGroup.add(lcGlow);
 
-    const waveSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 40, 28),
-      new THREE.MeshBasicMaterial({ color: 0xE0A358, wireframe: true, transparent: true, opacity: 0.42 })
-    );
-    waveSphere.visible = false;
-    lcGroup.add(waveSphere);
+    // Causal wavefront: fresnel shell + bright equatorial ring + echo shells
+    function lcShell(opacity) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: opacity } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        vertexShader: `varying vec3 vN; varying vec3 vV;
+          void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0);
+            vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform float uOpacity; varying vec3 vN; varying vec3 vV;
+          void main(){ float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+            vec3 col = mix(vec3(0.45,0.75,1.0), vec3(1.0,0.78,0.42), fr);
+            gl_FragColor = vec4(col, (0.05 + fr*0.85) * uOpacity); }`
+      }));
+      m.visible = false; lcGroup.add(m); return m;
+    }
+    const waveSphere = lcShell(1.0);
+    const waveEcho1 = lcShell(0.35);
+    const waveEcho2 = lcShell(0.18);
+    const waveRing = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.015, 160),
+      new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    waveRing.rotation.x = -Math.PI / 2; waveRing.visible = false;
+    lcGroup.add(waveRing);
 
+    // Photon particles riding the wavefront shell
+    const lcPhCount = 900;
+    const lcPhGeo = new THREE.BufferGeometry();
+    const lcPhPos = new Float32Array(lcPhCount * 3);
+    const lcPhDir = [];
+    for (let i = 0; i < lcPhCount; i++) {
+      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, s2 = Math.sqrt(1 - u * u);
+      lcPhDir.push([s2 * Math.cos(th), u, s2 * Math.sin(th)]);
+    }
+    lcPhGeo.setAttribute('position', new THREE.BufferAttribute(lcPhPos, 3));
+    const lcPhotons = new THREE.Points(lcPhGeo, new THREE.PointsMaterial({ color: 0xFFE6A6, size: 0.13, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lcPhotons.visible = false;
+    lcGroup.add(lcPhotons);
+
+    // Planets: distinct sizes, orbit rings, fading trails, atmosphere rims, labels
     const lcMeshes = {};
+    const lcTrails = {};
+    const lcFlashes = {};
     LC_TARGETS.forEach(p => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 18), new THREE.MeshStandardMaterial({ color: new THREE.Color(p.color) }));
-      lcGroup.add(m);
-      lcMeshes[p.id] = m;
+      const ringPts = [];
+      for (let a = 0; a <= 128; a++) { const t = a / 128 * Math.PI * 2; ringPts.push(new THREE.Vector3(Math.cos(t) * p.orbitR, 0, Math.sin(t) * p.orbitR)); }
+      const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts),
+        new THREE.LineBasicMaterial({ color: new THREE.Color(p.color), transparent: true, opacity: 0.28 }));
+      lcGroup.add(ring);
+
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(p.size, 48, 36),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(p.color), roughness: 0.55, metalness: 0.08, emissive: new THREE.Color(p.color), emissiveIntensity: 0.12 }));
+      grp.add(body);
+      if (p.id === 'earth' || p.id === 'venus') {
+        const atmo = new THREE.Mesh(new THREE.SphereGeometry(p.size * 1.22, 48, 36), new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+          uniforms: { uColor: { value: new THREE.Color(p.id === 'earth' ? 0x5EA8E8 : 0xE8C98C) } },
+          vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+          fragmentShader: `uniform vec3 uColor; varying vec3 vN;
+            void main(){ float f = pow(0.72 - dot(vN, vec3(0.0,0.0,1.0)), 2.4);
+              gl_FragColor = vec4(uColor, clamp(f,0.0,1.0) * 0.9); }`
+        }));
+        grp.add(atmo);
+      }
+      const labelCanvas = document.createElement('canvas'); labelCanvas.width = 256; labelCanvas.height = 64;
+      const lctx = labelCanvas.getContext('2d');
+      lctx.font = '600 30px "DM Mono", monospace'; lctx.textAlign = 'center';
+      lctx.fillStyle = 'rgba(242,237,228,0.92)';
+      lctx.fillText(p.id.toUpperCase(), 128, 40);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(labelCanvas), transparent: true, depthWrite: false }));
+      label.scale.set(2.4, 0.6, 1); label.position.y = p.size + 0.55;
+      grp.add(label);
+      lcGroup.add(grp);
+      lcMeshes[p.id] = grp;
+
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(90 * 3), 3));
+      const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(p.color), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      trail.frustumCulled = false;
+      lcGroup.add(trail);
+      lcTrails[p.id] = { line: trail, pts: [] };
+
+      const flash = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 64),
+        new THREE.MeshBasicMaterial({ color: 0xFFD98C, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      flash.rotation.x = -Math.PI / 2; flash.visible = false;
+      lcGroup.add(flash);
+      lcFlashes[p.id] = { mesh: flash, t: 1e9 };
     });
     lcGroup.visible = false;
     scene.add(lcGroup);
@@ -3402,20 +3546,34 @@
 
       // Update Light Cone 8:20
       if (state.scene === 'lightcone') {
+        lcUniforms.uTime.value += dt;
         lcSun.visible = !lcState.released;
+        lcGlow.visible = !lcState.released;
+        if (!lcState.released) lcSun.rotation.y += dt * 0.05;
         if (lcState.released) {
           lcState.elapsedSec += dt * 68; // sped up for interactive clarity
           const rScale = lcState.elapsedSec * (10.6 / 499); // Earth hit at 499s (08:19)
           lcState.waveR = rScale;
-          waveSphere.visible = true;
+          waveSphere.visible = waveEcho1.visible = waveEcho2.visible = waveRing.visible = lcPhotons.visible = true;
           waveSphere.scale.setScalar(Math.max(0.2, rScale));
-          waveSphere.material.opacity = Math.max(0.08, 0.55 - rScale * 0.02);
-
+          waveEcho1.scale.setScalar(Math.max(0.2, rScale * 0.94));
+          waveEcho2.scale.setScalar(Math.max(0.2, rScale * 0.88));
+          waveRing.scale.setScalar(Math.max(0.2, rScale));
+          const fade = Math.max(0.25, 1 - rScale * 0.018);
+          waveSphere.material.uniforms.uOpacity.value = fade;
+          waveRing.material.opacity = 0.9 * fade;
+          for (let i = 0; i < lcPhCount; i++) {
+            const d = lcPhDir[i];
+            lcPhPos[i*3] = d[0] * rScale; lcPhPos[i*3+1] = d[1] * rScale; lcPhPos[i*3+2] = d[2] * rScale;
+          }
+          lcPhGeo.attributes.position.needsUpdate = true;
+          lcUpdateGrid(rScale); // well flattens behind the causal front
           const mm = String(Math.floor(lcState.elapsedSec / 60)).padStart(2, '0');
           const ss = String(Math.floor(lcState.elapsedSec % 60)).padStart(2, '0');
           document.getElementById('lc-clock').textContent = `T+ ${mm}:${ss}`;
         } else {
-          waveSphere.visible = false;
+          waveSphere.visible = waveEcho1.visible = waveEcho2.visible = waveRing.visible = lcPhotons.visible = false;
+          lcUpdateGrid(-1);
         }
 
         lcPlanets.forEach(p => {
@@ -3424,12 +3582,15 @@
             p.curAngle += dt * omega;
             p.x = Math.cos(p.curAngle) * p.orbitR;
             p.z = Math.sin(p.curAngle) * p.orbitR;
-            if (lcState.released && lcState.waveR >= p.orbitR) {
+            if (lcState.released && lcState.elapsedSec >= p.sec) {
               p.freed = true;
               p.vx = -Math.sin(p.curAngle) * p.orbitR * omega;
               p.vz = Math.cos(p.curAngle) * p.orbitR * omega;
               const chip = document.querySelector(`.lc-chip[data-p="${p.id}"]`);
               if (chip) chip.classList.add('hit');
+              const fl = lcFlashes[p.id];
+              fl.t = 0; fl.mesh.visible = true;
+              fl.mesh.position.set(p.x, 0, p.z);
               playChime(p.id === 'earth' ? 587.33 : 493.88);
             }
           } else {
@@ -3437,6 +3598,25 @@
             p.z += p.vz * dt;
           }
           lcMeshes[p.id].position.set(p.x, 0, p.z);
+          const tr = lcTrails[p.id];
+          if (tr.pts.length >= 3) {
+            const lx = tr.pts[tr.pts.length - 3], lz = tr.pts[tr.pts.length - 1];
+            if (Math.hypot(p.x - lx, p.z - lz) > 2.5) tr.pts.length = 0;
+          }
+          tr.pts.push(p.x, 0, p.z);
+          if (tr.pts.length > 90 * 3) tr.pts.splice(0, 3);
+          const tarr = tr.line.geometry.attributes.position.array;
+          tarr.fill(0); tarr.set(tr.pts);
+          tr.line.geometry.setDrawRange(0, tr.pts.length / 3);
+          tr.line.geometry.attributes.position.needsUpdate = true;
+          const fl = lcFlashes[p.id];
+          if (fl.t < 1.4) {
+            fl.t += dt;
+            const k = Math.max(0.001, fl.t / 1.4);
+            fl.mesh.scale.setScalar(0.6 + k * 3.2);
+            fl.mesh.material.opacity = 0.85 * (1 - k);
+            if (fl.t >= 1.4) fl.mesh.visible = false;
+          }
         });
       }
 
@@ -3500,12 +3680,12 @@
         const sc = Math.min(w, h) * 0.021 * zoom;
         if (lcState.released) {
           lcState.elapsedSec += 12;
-          lcState.waveR = lcState.elapsedSec * 0.011;
+          lcState.waveR = lcState.elapsedSec * (10.6 / 499);
         }
         ctx.fillStyle = '#F2B864';
         ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
         LC_TARGETS.forEach(t => {
-          const rx = t.r * sc;
+          const rx = t.orbitR * sc * 2.0;
           ctx.strokeStyle = 'rgba(255,255,255,0.12)';
           ctx.beginPath(); ctx.arc(cx, cy, rx, 0, Math.PI * 2); ctx.stroke();
           const hit = lcState.elapsedSec >= t.sec;
@@ -3516,7 +3696,7 @@
           ctx.fillText(t.id.toUpperCase() + (hit ? ' ✓' : ''), cx + rx - 14, cy + 20);
         });
         if (lcState.released) {
-          const wr = Math.min(Math.max(w, h) * 0.75, lcState.waveR * sc * 0.65);
+          const wr = Math.min(Math.max(w, h) * 0.75, lcState.waveR * sc * 2.0);
           ctx.strokeStyle = 'rgba(224,163,88,0.88)';
           ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(cx, cy, wr, 0, Math.PI * 2); ctx.stroke();

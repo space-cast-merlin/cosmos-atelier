@@ -741,8 +741,11 @@
     gap: 0.45rem;
     flex-wrap: wrap;
   }
-  .scene-tab {
+  .scene-tab, .scene-tab-link {
     height: 36px;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
     padding: 0 1rem;
     border-radius: 999px;
     border: 1px solid rgba(255, 255, 255, 0.14);
@@ -754,7 +757,7 @@
     cursor: pointer;
     transition: all 0.28s var(--ease-cinema);
   }
-  .scene-tab:hover {
+  .scene-tab:hover, .scene-tab-link:hover {
     color: #F2EDE4;
     border-color: rgba(255, 255, 255, 0.34);
   }
@@ -1637,6 +1640,7 @@
     <a href="#observatory" data-i18n="navObservatory">رصدخانه سه‌بعدی</a>
     <a href="#gallery" data-i18n="navGallery">تک‌نگاشت‌های فصل ۱</a>
     <a href="#scale-ribbon" data-i18n="navScale">مقیاس کیهانی</a>
+    <a href="./milky-way.html" data-i18n="navMilkyWay">کهکشان راه شیری</a>
   </nav>
 
   <div class="world-clocks" aria-label="World Clocks">
@@ -1730,6 +1734,7 @@
         <button class="scene-tab active" data-scene="sun" role="tab" aria-selected="true" data-i18n="tabSun">خورشید برش‌خورده</button>
         <button class="scene-tab" data-scene="orrery" role="tab" aria-selected="false" data-i18n="tabOrrery">منظومه کپلری + JWST</button>
         <button class="scene-tab" data-scene="lightcone" role="tab" aria-selected="false" data-i18n="tabLightcone">آزمایشگاه نسبیتی ۸:۲۰</button>
+        <a class="scene-tab-link" href="./milky-way.html" data-i18n="tabMilkyWay">کهکشان راه شیری</a>
       </div>
       <span class="obs-engine-badge" id="obs-engine-badge">INITIALIZING…</span>
     </div>
@@ -2160,6 +2165,7 @@
       navObservatory: "رصدخانه سه‌بعدی",
       navGallery: "تک‌نگاشت‌های فصل ۱",
       navScale: "مقیاس کیهانی",
+      navMilkyWay: "کهکشان راه شیری",
       heroEyebrow: "فصل اول · رصدخانه تعاملی و تک‌نگاشت کیهان",
       heroTitle: "معماریِ نور، گرانش و سکوتِ بی‌انتها",
       heroLead: "سفری سینمایی و دقیق از هسته‌ی همجوشی خورشید تا لبه‌ی یخ‌زده‌ی کمربند کویپر — با شبیه‌سازهای WebGL زنده، تله‌متری NASA و هشت تک‌نگاشت علمی‌ـ‌هنری با طراحی کاملاً منحصربه‌فرد.",
@@ -2175,6 +2181,7 @@
       tabSun: "خورشید برش‌خورده",
       tabOrrery: "منظومه کپلری + JWST",
       tabLightcone: "آزمایشگاه نسبیتی ۸:۲۰",
+      tabMilkyWay: "کهکشان راه شیری",
       obsScrollHint: "درگ: چرخش · کلیک روی جرم: قفل و زوم · پینچ یا Ctrl+Wheel: زوم · ⛶: تمام‌صفحه",
       lblCutaway: "برش داخلی",
       lblPhotons: "سرعت فوتون",
@@ -2200,6 +2207,7 @@
       navObservatory: "3D Observatory",
       navGallery: "Season 1 Plates",
       navScale: "Cosmic Scale",
+      navMilkyWay: "Milky Way",
       heroEyebrow: "SEASON 01 · INTERACTIVE COSMIC OBSERVATORY",
       heroTitle: "Architecture of Light, Gravity & Deep Silence",
       heroLead: "A museum-cinema monograph from the Sun’s fusion core to the sapphire edge of the Kuiper Belt—featuring live WebGL shaders, NASA Keplerian telemetry, and eight bespoke authored plates.",
@@ -2215,6 +2223,7 @@
       tabSun: "Cutaway Sun Shader",
       tabOrrery: "Keplerian Orrery + JWST",
       tabLightcone: "8:20 Gravity Cone",
+      tabMilkyWay: "Milky Way Galaxy",
       obsScrollHint: "Drag: rotate · Click a body: lock & zoom · Pinch / Ctrl+Wheel: zoom · ⛶: fullscreen",
       lblCutaway: "Core Cutaway",
       lblPhotons: "Photon Rate",

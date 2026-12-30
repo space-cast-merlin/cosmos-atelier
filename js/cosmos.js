@@ -750,7 +750,10 @@
         <p>${isFa ? sec.pFa : sec.pEn}</p>
         ${sec.f ? `<div class="formula-box">${sec.f}</div>` : ''}
       </div>
-    `).join('');
+    `).join('') + `
+      <div class="monograph-sec">
+        <p><a href="episodes/s01e0${ep.order}.html" style="color:var(--gold,#E0A358)">${isFa ? 'مقالهٔ علمی کامل این قسمت را بخوانید ↗' : 'Read the full scientific article ↗'}</a></p>
+      </div>`;
 
     const prev = EPISODES[(idx - 1 + EPISODES.length) % EPISODES.length];
     const next = EPISODES[(idx + 1) % EPISODES.length];
